@@ -1,0 +1,12 @@
+"""Physical constants and unit conversions (cgs unless noted)."""
+
+G_cgs     = 6.674e-8
+c_cgs     = 2.998e10
+c_kms     = 2.998e5
+hbar      = 1.055e-27
+eV_to_g   = 1.783e-33
+M_sun     = 1.989e33
+kpc_cm    = 3.086e21
+yr_s      = 3.156e7
+Gyr_s     = 1e9 * yr_s
+hbar_eV_s = hbar / (eV_to_g * c_cgs**2)
