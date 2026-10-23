@@ -1,0 +1,178 @@
+"""
+SuperRad quantities of the boson cloud on a grid of BH masses and spins.
+
+compute_superrad(m, ...) dispatches to compute_superrad_m1 or compute_superrad_m2,
+depending on the azimuthal number m of the superradiant level. Both return a dictionary of
+arrays with shape (n_M, n_chi) (entries are filled only where valid is True):
+
+    hrd         strain at saturation measured at r_c (r_c in kpc, default: the disk scale length)
+    tgw         GW decay time of the cloud [s]
+    tsr         cloud growth time [s]
+    fgw_dot     GW frequency derivative at saturation [Hz/s]
+    fgw_static  GW frequency at saturation that does not depend on the cloud mass [Hz]
+    fgw_dyn0    cloud-mass-dependent (self-gravity) part of the GW frequency, evaluated at the
+                saturated cloud mass [Hz]; the GW frequency at saturation is fgw_static + fgw_dyn0
+    valid       True where SuperRad returns a cloud of the requested level with finite quantities
+
+and, for m = 1 only,
+
+    tsrm2       growth time of the m = 2 level [s] (inf where not available), from tabulated values
+                in data/growth_time_m2_{scalar,vector}.npz
+
+Units: seconds for times, Hz for frequencies, BH masses in Msun.
+"""
+
+# %% Setup
+import sys
+from pathlib import Path
+
+try:
+    _HERE = Path(__file__).resolve().parent
+except NameError:                                  # interactive window without __file__
+    _HERE = Path.cwd() / "dev" if (Path.cwd() / "dev").is_dir() else Path.cwd()
+if str(_HERE) not in sys.path:
+    sys.path.insert(0, str(_HERE))
+
+import numpy as np
+from scipy.interpolate import RegularGridInterpolator
+
+from bh_population import R_D_KPC_DEFAULT
+
+_M2_GROWTH_DIR = _HERE / "data"
+_m2_growth_interp_cache = {}
+
+
+# %% m = 2 growth time
+def m2_growth_time(alpha, chi, spin):
+    """Growth time [s] of the m = 2 level at gravitational coupling alpha and BH spin chi, interpolated
+    from the tabulated values (NaN outside the table). The interpolator is built once per spin."""
+    if spin not in _m2_growth_interp_cache:
+        tag = "scalar" if spin == 0 else "vector"
+        table = np.load(_M2_GROWTH_DIR / f"growth_time_m2_{tag}.npz")
+        with np.errstate(divide="ignore", invalid="ignore"):
+            log_tgrow = np.log10(table["tgrow"])
+        _m2_growth_interp_cache[spin] = RegularGridInterpolator(
+            (np.log10(table["alpha"]), table["chi"]), log_tgrow, bounds_error=False, fill_value=np.nan)
+    return 10.0**_m2_growth_interp_cache[spin]([np.log10(alpha), chi])[0]
+
+
+# %% SuperRad quantities
+def _empty_grids(n_M, n_chi):
+    return dict(hrd=np.zeros((n_M, n_chi)),
+                tgw=np.full((n_M, n_chi), np.inf),
+                tsr=np.full((n_M, n_chi), np.inf),
+                fgw_dot=np.zeros((n_M, n_chi)),
+                fgw_static=np.zeros((n_M, n_chi)),
+                fgw_dyn0=np.zeros((n_M, n_chi)),
+                valid=np.zeros((n_M, n_chi), dtype=bool))
+
+
+def _cloud_quantities(wf, M, chi, r_c_kpc):
+    """Quantities of a SuperRad waveform, or None if they are not usable."""
+    hrd = wf.strain_char(0.0, dObs=r_c_kpc * 1e-3)         # dObs in Mpc
+    tgw = wf.gw_time()
+    tsr = wf.cloud_growth_time()
+    fgw_dot = wf.freqdot_gw(0.0)
+    fgw0 = wf.freq_gw(0.0)                                 # actual GW frequency at saturation
+
+    # Split fgw0 into a part that does not depend on the cloud mass and a part sourced by the
+    # cloud's own self-gravity (the frequency shift of the cloud model, evaluated at the saturated
+    # cloud mass M_c(0) in the same normalization as omega_real).
+    Mcs_over_M = wf.mass_cloud(0.0) / M
+    alpha = wf._mu * M
+    dwr0 = wf._cloud_model._deltaomega(wf.azimuthal_num(), alpha, chi, Mcs_over_M) * Mcs_over_M
+    fgw_dyn0 = dwr0 / (wf._Mbh * np.pi * wf._tunit)
+    fgw_static = fgw0 - fgw_dyn0
+
+    if hrd <= 0 or tgw <= 0 or np.isinf(tgw) or fgw0 <= 0:
+        return None
+    return dict(hrd=hrd, tgw=tgw, tsr=tsr, fgw_dot=fgw_dot, fgw_static=fgw_static, fgw_dyn0=fgw_dyn0, alpha=alpha)
+
+
+def compute_superrad_m1(M_mid, chi_mid, m_eV, spin, r_c_kpc=R_D_KPC_DEFAULT):
+    """Quantities of the m = 1 level (the level SuperRad selects wherever it is superradiant), plus tsrm2."""
+    from superrad.ultralight_boson import UltralightBoson
+
+    out = _empty_grids(len(M_mid), len(chi_mid))
+    out["tsrm2"] = np.full((len(M_mid), len(chi_mid)), np.inf)
+    boson = UltralightBoson(spin=spin, model="relativistic")
+
+    for i, M in enumerate(M_mid):
+        for j, chi in enumerate(chi_mid):
+            try:
+                wf = boson.make_waveform(M, chi, m_eV, units="physical", evo_type="matched")
+                if wf.azimuthal_num() != 1:
+                    continue
+                q = _cloud_quantities(wf, M, chi, r_c_kpc)
+                t2 = m2_growth_time(wf._mu * M, chi, spin)
+                if np.isfinite(t2) and t2 > 0:
+                    out["tsrm2"][i, j] = t2
+                if q is None:
+                    continue
+                for key in ("hrd", "tgw", "tsr", "fgw_dot", "fgw_static", "fgw_dyn0"):
+                    out[key][i, j] = q[key]
+                out["valid"][i, j] = True
+            except Exception:
+                pass
+    return out
+
+
+def compute_superrad_m2(M_mid, chi_mid, m_eV, spin, r_c_kpc=R_D_KPC_DEFAULT):
+    """Quantities of the m = 2 level, also where the m = 1 level would be superradiant."""
+    from superrad.matched_waveform import MatchedWaveform
+    from superrad.rel_sca_cloud import RelScalar
+    from superrad.rel_vec_cloud import RelVector
+
+    # Force SuperRad onto the m = 2 level: MatchedWaveform walks m = 1, 2, ... and stops at the first m
+    # for which omega_real(m, ...) < m * OmegaBH. Making the m = 1 call return +inf fails that check, so
+    # the loop moves on to m = 2; everything else (omega_real, omega_imag, power_gw, the saturation
+    # iteration, ...) for m = 2 is untouched.
+    base_cls = RelScalar if spin == 0 else RelVector
+
+    class _ForceM2(base_cls):
+        def omega_real(self, m, alpha, abh, Mcloud):
+            if m == 1:
+                return np.inf
+            return super().omega_real(m, alpha, abh, Mcloud)
+
+    cloud_model = _ForceM2()
+    out = _empty_grids(len(M_mid), len(chi_mid))
+
+    for i, M in enumerate(M_mid):
+        for j, chi in enumerate(chi_mid):
+            try:
+                wf = MatchedWaveform(m_eV, M, chi, cloud_model, units="physical")
+                if wf.azimuthal_num() != 2:
+                    continue
+                q = _cloud_quantities(wf, M, chi, r_c_kpc)
+                if q is None:
+                    continue
+                for key in ("hrd", "tgw", "tsr", "fgw_dot", "fgw_static", "fgw_dyn0"):
+                    out[key][i, j] = q[key]
+                out["valid"][i, j] = True
+            except Exception:
+                pass
+    return out
+
+
+def compute_superrad(m, M_mid, chi_mid, m_eV, spin, r_c_kpc=R_D_KPC_DEFAULT):
+    """SuperRad quantities of the level with azimuthal number m (1 or 2) on the (M_mid, chi_mid) grid."""
+    if m == 1:
+        return compute_superrad_m1(M_mid, chi_mid, m_eV, spin, r_c_kpc)
+    if m == 2:
+        return compute_superrad_m2(M_mid, chi_mid, m_eV, spin, r_c_kpc)
+    raise ValueError(f"m must be 1 or 2, got {m}")
+
+
+# %% Example
+if __name__ == "__main__":
+    M_mid = np.linspace(8.0, 18.0, 6)
+    chi_mid = np.linspace(0.3, 0.9, 4)
+    for m, m_eV in ((1, 8e-13), (2, 5e-12)):
+        sr = compute_superrad(m, M_mid, chi_mid, m_eV, spin=1)
+        v = sr["valid"]
+        print(f"m = {m}, mu = {m_eV:.0e} eV, vector: {v.sum()}/{v.size} valid (M, chi) pairs; keys: {sorted(sr)}")
+        if v.any():
+            print(f"   tsr [yr] {np.nanmin(sr['tsr'][v]) / 3.156e7:.3g}..{np.nanmax(sr['tsr'][v]) / 3.156e7:.3g}, "
+                  f"tgw [yr] {np.nanmin(sr['tgw'][v]) / 3.156e7:.3g}..{np.nanmax(sr['tgw'][v]) / 3.156e7:.3g}, "
+                  f"fgw = static + dyn0: {np.min((sr['fgw_static'] + sr['fgw_dyn0'])[v]):.4f}..{np.max((sr['fgw_static'] + sr['fgw_dyn0'])[v]):.4f} Hz")
