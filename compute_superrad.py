@@ -13,11 +13,9 @@ arrays with shape (n_M, n_chi) (entries are filled only where valid is True):
     fgw_dyn0    cloud-mass-dependent (self-gravity) part of the GW frequency, evaluated at the
                 saturated cloud mass [Hz]; the GW frequency at saturation is fgw_static + fgw_dyn0
     valid       True where SuperRad returns a cloud of the requested level with finite quantities
-
-and, for m = 1 only,
-
-    tsrm2       growth time of the m = 2 level [s] (inf where not available), from tabulated values
-                in data/growth_time_m2_{scalar,vector}.npz
+    tsr_next    growth time of the next level, m + 1 [s]; for m = 1 it is the m = 2 growth time from the
+                tabulated values in data/growth_time_m2_{scalar,vector}.npz (inf where not available), for
+                m = 2 it is inf (the m = 3 growth time is not computed)
 
 Units: seconds for times, Hz for frequencies, BH masses in Msun.
 """
@@ -90,11 +88,11 @@ def _cloud_quantities(wf, M, chi, r_c_kpc):
 
 
 def compute_superrad_m1(M_mid, chi_mid, m_eV, spin, r_c_kpc=R_D_KPC_DEFAULT):
-    """Quantities of the m = 1 level (the level SuperRad selects wherever it is superradiant), plus tsrm2."""
+    """Quantities of the m = 1 level (the level SuperRad selects wherever it is superradiant), plus tsr_next."""
     from superrad.ultralight_boson import UltralightBoson
 
     out = _empty_grids(len(M_mid), len(chi_mid))
-    out["tsrm2"] = np.full((len(M_mid), len(chi_mid)), np.inf)
+    out["tsr_next"] = np.full((len(M_mid), len(chi_mid)), np.inf)
     boson = UltralightBoson(spin=spin, model="relativistic")
 
     for i, M in enumerate(M_mid):
@@ -106,7 +104,7 @@ def compute_superrad_m1(M_mid, chi_mid, m_eV, spin, r_c_kpc=R_D_KPC_DEFAULT):
                 q = _cloud_quantities(wf, M, chi, r_c_kpc)
                 t2 = m2_growth_time(wf._mu * M, chi, spin)
                 if np.isfinite(t2) and t2 > 0:
-                    out["tsrm2"][i, j] = t2
+                    out["tsr_next"][i, j] = t2
                 if q is None:
                     continue
                 for key in ("hrd", "tgw", "tsr", "fgw_dot", "fgw_static", "fgw_dyn0"):
@@ -137,6 +135,7 @@ def compute_superrad_m2(M_mid, chi_mid, m_eV, spin, r_c_kpc=R_D_KPC_DEFAULT):
 
     cloud_model = _ForceM2()
     out = _empty_grids(len(M_mid), len(chi_mid))
+    out["tsr_next"] = np.full((len(M_mid), len(chi_mid)), np.inf)
 
     for i, M in enumerate(M_mid):
         for j, chi in enumerate(chi_mid):
