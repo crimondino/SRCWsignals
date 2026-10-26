@@ -5,8 +5,7 @@ Units: distances in kpc, masses in Msun, times in seconds (velocities in km/s).
 
 DiskBHPopulation bundles everything the event-rate calculation needs to know
 about the disk BHs: expected number, pdfs of mass, spin and age, the velocity
-field, and the spatial density. The observer (position, velocity) is not part
-of the population.
+field, and the spatial density. 
 
 Every pdf is normalized to 1 over its range, so the number density of BHs per
 unit (M, chi, age, position) is
@@ -94,7 +93,7 @@ class DiskBHPopulation:
         self._vel_norm  = 1.0 / (np.sqrt(2.0 * np.pi) * sigmav_kms)
 
         # spatial integral: interpolate the table to this population's r_obs / r_d once, so that
-        # spatial_integral() only evaluates a single spline in the distance
+        # spatial_integral_no_spread() only evaluates a single spline in the distance
         d_tab, r_tab, H_tab, g_tab = _spatial_integral_table()
         r_obs_tilde = r_obs_kpc / r_d_kpc
         if not r_tab[0] * (1 - 1e-9) <= r_obs_tilde <= r_tab[-1] * (1 + 1e-9):
@@ -179,17 +178,25 @@ class DiskBHPopulation:
         return 0.5 * self._vel_norm * (np.exp(-0.5 * ((v_los - mu) * inv_sigma)**2)
                                        + np.exp(-0.5 * ((v_los + mu) * inv_sigma)**2))
 
-    def spatial_integral(self, d_min_kpc, d_max_kpc):
+    def spatial_integral_no_spread(self, d_min_kpc, d_max_kpc):
         """
-        Spatial integral of the disk for a signal at a single frequency, for sources between the
-        distances d_min and d_max [kpc] (scalars or arrays): the integral over the observer-centred
-        polar coordinates (d/r_d, alpha) of exp(-rho/r_d), with the observer at r_obs from constants.py.
-        The distances are clipped to the tabulated range, so the result is 0 when the whole interval
-        lies outside of it (or is empty).
+        Spatial integral of the disk without velocity (frequency) spread, for sources between the
+        distances d_min and d_max [kpc] (scalars or arrays). The integrand only contains the spatial
+        density: the integral over the observer-centred polar coordinates (d/r_d, alpha) of
+        exp(-rho/r_d), with the observer at r_obs from constants.py. The mass, spin and age pdfs and
+        the normalization of the population are not included.
+        The distances are clipped to the tabulated range, i.e. there is no contribution from outside of it:
+        the result is 0 when the whole interval lies outside of the range (or is empty).
         """
-        a = np.clip(np.asarray(d_min_kpc, dtype=float) / self._r_d_kpc, self._d_tilde_lo, self._d_tilde_hi)
-        b = np.clip(np.asarray(d_max_kpc, dtype=float) / self._r_d_kpc, self._d_tilde_lo, self._d_tilde_hi)
-        return np.where(b > a, self._H_spline(b) - self._H_spline(a), 0.0)
+        a, b = np.broadcast_arrays(*(np.clip(np.asarray(d, dtype=float) / self._r_d_kpc, self._d_tilde_lo, self._d_tilde_hi)
+                                     for d in (d_min_kpc, d_max_kpc)))
+        nonempty = b > a
+        if nonempty.all():
+            return self._H_spline(b) - self._H_spline(a)
+        out = np.zeros(nonempty.shape)
+        if nonempty.any():                       # the spline is only evaluated for the non-empty intervals
+            out[nonempty] = self._H_spline(b[nonempty]) - self._H_spline(a[nonempty])
+        return out[()]
 
     # ------------------------------------------------------------------
     def summary(self):

@@ -21,7 +21,7 @@ R_OBS_FACTORS[1] times the default r_obs / r_d (which is one of the nodes), and 
 lookup function.
 
 Run it cell by cell in VS Code or as a plain script. DiskBHPopulation reads the table when it is
-created, interpolates it to its own r_obs / r_d and exposes S(d_min, d_max) as spatial_integral().
+created, interpolates it to its own r_obs / r_d and exposes S(d_min, d_max) as spatial_integral_no_spread().
 """
 
 # %% Setup
@@ -135,9 +135,9 @@ if __name__ == "__main__":
     rng = np.random.default_rng(0)
 
     def S(d_min, d_max, r_tilde):
-        """DiskBHPopulation.spatial_integral with the scale length chosen such that r_obs / r_d = r_tilde."""
+        """DiskBHPopulation.spatial_integral_no_spread with the scale length chosen such that r_obs / r_d = r_tilde."""
         pop = DiskBHPopulation(r_d_kpc=r_obs_kpc / r_tilde)
-        return pop.spatial_integral(np.asarray(d_min) * pop.r_d_kpc, np.asarray(d_max) * pop.r_d_kpc)
+        return pop.spatial_integral_no_spread(np.asarray(d_min) * pop.r_d_kpc, np.asarray(d_max) * pop.r_d_kpc)
 
     def check(label, r_values):
         """Class vs direct integration at random (d_min, d_max), with r_obs_tilde taken from r_values."""

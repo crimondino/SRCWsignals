@@ -87,7 +87,7 @@ def _cloud_quantities(wf, M, chi, r_c_kpc):
     return dict(hrd=hrd, tgw=tgw, tsr=tsr, fgw_dot=fgw_dot, fgw_static=fgw_static, fgw_dyn0=fgw_dyn0, alpha=alpha)
 
 
-def compute_superrad_m1(M_mid, chi_mid, m_eV, spin, r_c_kpc=R_D_KPC_DEFAULT):
+def compute_superrad_m1(M_mid, chi_mid, mu_eV, spin, r_c_kpc=R_D_KPC_DEFAULT):
     """Quantities of the m = 1 level (the level SuperRad selects wherever it is superradiant), plus tsr_next."""
     from superrad.ultralight_boson import UltralightBoson
 
@@ -98,7 +98,7 @@ def compute_superrad_m1(M_mid, chi_mid, m_eV, spin, r_c_kpc=R_D_KPC_DEFAULT):
     for i, M in enumerate(M_mid):
         for j, chi in enumerate(chi_mid):
             try:
-                wf = boson.make_waveform(M, chi, m_eV, units="physical", evo_type="matched")
+                wf = boson.make_waveform(M, chi, mu_eV, units="physical", evo_type="matched")
                 if wf.azimuthal_num() != 1:
                     continue
                 q = _cloud_quantities(wf, M, chi, r_c_kpc)
@@ -115,7 +115,7 @@ def compute_superrad_m1(M_mid, chi_mid, m_eV, spin, r_c_kpc=R_D_KPC_DEFAULT):
     return out
 
 
-def compute_superrad_m2(M_mid, chi_mid, m_eV, spin, r_c_kpc=R_D_KPC_DEFAULT):
+def compute_superrad_m2(M_mid, chi_mid, mu_eV, spin, r_c_kpc=R_D_KPC_DEFAULT):
     """Quantities of the m = 2 level, also where the m = 1 level would be superradiant."""
     from superrad.matched_waveform import MatchedWaveform
     from superrad.rel_sca_cloud import RelScalar
@@ -140,7 +140,7 @@ def compute_superrad_m2(M_mid, chi_mid, m_eV, spin, r_c_kpc=R_D_KPC_DEFAULT):
     for i, M in enumerate(M_mid):
         for j, chi in enumerate(chi_mid):
             try:
-                wf = MatchedWaveform(m_eV, M, chi, cloud_model, units="physical")
+                wf = MatchedWaveform(mu_eV, M, chi, cloud_model, units="physical")
                 if wf.azimuthal_num() != 2:
                     continue
                 q = _cloud_quantities(wf, M, chi, r_c_kpc)
@@ -154,12 +154,12 @@ def compute_superrad_m2(M_mid, chi_mid, m_eV, spin, r_c_kpc=R_D_KPC_DEFAULT):
     return out
 
 
-def compute_superrad(m, M_mid, chi_mid, m_eV, spin, r_c_kpc=R_D_KPC_DEFAULT):
+def compute_superrad(m, M_mid, chi_mid, mu_eV, spin, r_c_kpc=R_D_KPC_DEFAULT):
     """SuperRad quantities of the level with azimuthal number m (1 or 2) on the (M_mid, chi_mid) grid."""
     if m == 1:
-        return compute_superrad_m1(M_mid, chi_mid, m_eV, spin, r_c_kpc)
+        return compute_superrad_m1(M_mid, chi_mid, mu_eV, spin, r_c_kpc)
     if m == 2:
-        return compute_superrad_m2(M_mid, chi_mid, m_eV, spin, r_c_kpc)
+        return compute_superrad_m2(M_mid, chi_mid, mu_eV, spin, r_c_kpc)
     raise ValueError(f"m must be 1 or 2, got {m}")
 
 
@@ -167,10 +167,10 @@ def compute_superrad(m, M_mid, chi_mid, m_eV, spin, r_c_kpc=R_D_KPC_DEFAULT):
 if __name__ == "__main__":
     M_mid = np.linspace(8.0, 18.0, 6)
     chi_mid = np.linspace(0.3, 0.9, 4)
-    for m, m_eV in ((1, 8e-13), (2, 5e-12)):
-        sr = compute_superrad(m, M_mid, chi_mid, m_eV, spin=1)
+    for m, mu_eV in ((1, 8e-13), (2, 5e-12)):
+        sr = compute_superrad(m, M_mid, chi_mid, mu_eV, spin=1)
         v = sr["valid"]
-        print(f"m = {m}, mu = {m_eV:.0e} eV, vector: {v.sum()}/{v.size} valid (M, chi) pairs; keys: {sorted(sr)}")
+        print(f"m = {m}, mu = {mu_eV:.0e} eV, vector: {v.sum()}/{v.size} valid (M, chi) pairs; keys: {sorted(sr)}")
         if v.any():
             print(f"   tsr [yr] {np.nanmin(sr['tsr'][v]) / 3.156e7:.3g}..{np.nanmax(sr['tsr'][v]) / 3.156e7:.3g}, "
                   f"tgw [yr] {np.nanmin(sr['tgw'][v]) / 3.156e7:.3g}..{np.nanmax(sr['tgw'][v]) / 3.156e7:.3g}, "
