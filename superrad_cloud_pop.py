@@ -25,7 +25,7 @@ from compute_distance_limits import compute_distance_limits
 from compute_superrad import compute_superrad
 
 
-_RESULTS = ("hrd", "tgw", "tsr", "fgw_dot", "fgw_static", "fgw_dyn0", "tsr_next", "valid")
+_RESULTS = ("hrd", "tgw", "tsr", "fgw_dot", "fgw_static", "fgw_dyn0", "Mc0", "tsr_next", "valid")
 
 
 def _readonly(name):
@@ -62,7 +62,7 @@ class SuperRadCloudPop:
     Results, available after populate() (read-only, arrays with shape (n_M, n_chi) filled where valid is True;
     see compute_superrad)
     ----------
-    hrd, tgw, tsr, fgw_dot, fgw_static, fgw_dyn0, tsr_next, valid
+    hrd, tgw, tsr, fgw_dot, fgw_static, fgw_dyn0, Mc0, tsr_next, valid
     """
 
     def __init__(self, m, mu_eV, spin, M_edges, chi_edges, r_c_kpc=R_D_KPC_DEFAULT):
@@ -125,6 +125,7 @@ class SuperRadCloudPop:
     fgw_dot    = _result("fgw_dot")
     fgw_static = _result("fgw_static")
     fgw_dyn0   = _result("fgw_dyn0")
+    Mc0        = _result("Mc0")
     tsr_next   = _result("tsr_next")
     valid      = _result("valid")
 

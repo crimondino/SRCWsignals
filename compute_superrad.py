@@ -12,6 +12,7 @@ arrays with shape (n_M, n_chi) (entries are filled only where valid is True):
     fgw_static  GW frequency at saturation that does not depend on the cloud mass [Hz]
     fgw_dyn0    cloud-mass-dependent (self-gravity) part of the GW frequency, evaluated at the
                 saturated cloud mass [Hz]; the GW frequency at saturation is fgw_static + fgw_dyn0
+    Mc0         cloud mass at saturation [Msun]
     valid       True where SuperRad returns a cloud of the requested level with finite quantities
     tsr_next    growth time of the next level, m + 1 [s]; for m = 1 it is the m = 2 growth time from the
                 tabulated values in data/growth_time_m2_{scalar,vector}.npz (inf where not available), for
@@ -71,6 +72,7 @@ def _empty_grids(n_M, n_chi):
                 fgw_dot=np.zeros((n_M, n_chi)),
                 fgw_static=np.zeros((n_M, n_chi)),
                 fgw_dyn0=np.zeros((n_M, n_chi)),
+                Mc0=np.zeros((n_M, n_chi)),
                 valid=np.zeros((n_M, n_chi), dtype=bool))
 
 
@@ -85,7 +87,8 @@ def _cloud_quantities(wf, M, chi, r_c_kpc):
     # Split fgw0 into a part that does not depend on the cloud mass and a part sourced by the
     # cloud's own self-gravity (the frequency shift of the cloud model, evaluated at the saturated
     # cloud mass M_c(0) in the same normalization as omega_real).
-    Mcs_over_M = wf.mass_cloud(0.0) / M
+    Mc0 = wf.mass_cloud(0.0)                             # cloud mass at saturation [Msun]
+    Mcs_over_M = Mc0 / M
     alpha = wf._mu * M
     dwr0 = wf._cloud_model._deltaomega(wf.azimuthal_num(), alpha, chi, Mcs_over_M) * Mcs_over_M
     fgw_dyn0 = dwr0 / (wf._Mbh * np.pi * wf._tunit)
@@ -93,7 +96,8 @@ def _cloud_quantities(wf, M, chi, r_c_kpc):
 
     if hrd <= 0 or tgw <= 0 or np.isinf(tgw) or fgw0 <= 0:
         return None
-    return dict(hrd=hrd, tgw=tgw, tsr=tsr, fgw_dot=fgw_dot, fgw_static=fgw_static, fgw_dyn0=fgw_dyn0, alpha=alpha)
+    return dict(hrd=hrd, tgw=tgw, tsr=tsr, fgw_dot=fgw_dot, fgw_static=fgw_static, fgw_dyn0=fgw_dyn0, Mc0=Mc0,
+                alpha=alpha)
 
 
 # Creating the SuperRad objects is slow (and so is the first cloud computed with a new object, which pays a one-time
@@ -152,7 +156,7 @@ def compute_superrad_m1(M_mid, chi_mid, mu_eV, spin, r_c_kpc=R_D_KPC_DEFAULT):
                     out["tsr_next"][i, j] = t2
                 if q is None:
                     continue
-                for key in ("hrd", "tgw", "tsr", "fgw_dot", "fgw_static", "fgw_dyn0"):
+                for key in ("hrd", "tgw", "tsr", "fgw_dot", "fgw_static", "fgw_dyn0", "Mc0"):
                     out[key][i, j] = q[key]
                 out["valid"][i, j] = True
             except Exception:
@@ -177,7 +181,7 @@ def compute_superrad_m2(M_mid, chi_mid, mu_eV, spin, r_c_kpc=R_D_KPC_DEFAULT):
                 q = _cloud_quantities(wf, M, chi, r_c_kpc)
                 if q is None:
                     continue
-                for key in ("hrd", "tgw", "tsr", "fgw_dot", "fgw_static", "fgw_dyn0"):
+                for key in ("hrd", "tgw", "tsr", "fgw_dot", "fgw_static", "fgw_dyn0", "Mc0"):
                     out[key][i, j] = q[key]
                 out["valid"][i, j] = True
             except Exception:

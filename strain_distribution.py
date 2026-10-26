@@ -22,21 +22,23 @@ import operator
 import numpy as np
 
 from constants import hbar_eV_s
+from t_lambda_vector import t_lambda_vector
 
 
 # %% 1D distribution
-def strain_distribution(pop, clouds, h, t_lambda=None, fgw_dot_max=None, sub=None):
+def strain_distribution(pop, clouds, h, coupling=None, fgw_dot_max=None, sub=None, tol=0.01):
     """
     1D strain distribution dn/dlog(h) of the signals of a populated SuperRadCloudPop `clouds` from the
     BH population `pop` (a DiskBHPopulation), at the strains h. Returns (dn_dlogh, nu0).
 
     h            : (n_h,) strains
-    t_lambda     : maximum time since saturation allowed by non-gravitational interactions [s], which can depend on
-                   the BH mass and spin and on the coupling lambda. None (no bound) or an (n_M, n_chi) array
-                   describe one coupling and give dn_dlogh with shape (n_h,). An (n_lambda, n_M, n_chi) array
-                   describes n_lambda couplings: the distribution is computed for each of them and dn_dlogh has
-                   shape (n_lambda, n_h)
+    coupling     : non-gravitational coupling lambda: None (no coupling), a single value or a list of n_lambda values.
+                   The maximum time t_lambda after saturation allowed by the coupling, which depends on the BH mass and
+                   spin, is computed from lambda: with t_lambda_vector for a vector boson (lambda is the kinetic mixing)
+                   and t_lambda_scalar for a scalar boson. For a list the distribution is computed for each value and
+                   dn_dlogh has shape (n_lambda, n_h), otherwise (n_h,)
     fgw_dot_max  : optional maximum spin-up rate allowed by the search [Hz/s]; default no bound
+    tol          : tolerance on the validity of the GW-driven evolution of the cloud, which sets t_lambda
     sub          : optional [i_min, i_max, j_min, j_max], the indices (both included) of the first and last bin in
                    mass and in spin; includes the contribution of a sub-set of bins to the total distribution.
     """
@@ -50,16 +52,23 @@ def strain_distribution(pop, clouds, h, t_lambda=None, fgw_dot_max=None, sub=Non
                              f"[{edges[0]:g}, {edges[-1]:g}]; create the clouds on the mass and spin ranges of the population")
 
     grid = clouds.valid.shape
-    t_lam = None if t_lambda is None else np.asarray(t_lambda, dtype=float)
-    if t_lam is None:
+
+    # t_lambda on the (M, chi) grid for each coupling, (n_M, n_chi)
+    if coupling is None:
         t_lambda_values, several = [None], False
-    elif t_lam.ndim == 2 and t_lam.shape == grid:           # one coupling, dependent on (M, chi)
-        t_lambda_values, several = [t_lam], False
-    elif t_lam.ndim == 3 and t_lam.shape[1:] == grid:       # n_lambda couplings, dependent on (M, chi)
-        t_lambda_values, several = list(t_lam), True
     else:
-        raise ValueError(f"t_lambda must be None, an (n_M, n_chi) = {grid} array or an (n_lambda, n_M, n_chi) array, "
-                         f"got shape {t_lam.shape}")
+        if np.ndim(coupling) > 1:
+            raise ValueError("coupling must be None, a single value or a list of values")
+        if clouds.spin == 1:
+            t_lam = t_lambda_vector(clouds, coupling, tol)
+        else:
+            try:
+                from t_lambda_scalar import t_lambda_scalar
+            except ImportError:
+                raise NotImplementedError("the coupling of a scalar boson is not implemented yet (t_lambda_scalar)") from None
+            t_lam = t_lambda_scalar(clouds, coupling, tol)
+        several = np.ndim(coupling) == 1
+        t_lambda_values = list(t_lam) if several else [t_lam]
 
     # block of bins that contribute
     in_block = np.ones(grid, dtype=bool)
