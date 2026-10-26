@@ -17,40 +17,62 @@ except NameError:                                  # interactive window without 
 if str(_HERE) not in sys.path:
     sys.path.insert(0, str(_HERE))
 
+import operator
+
 import numpy as np
 
 from constants import hbar_eV_s
 
 
 # %% 1D distribution
-def strain_distribution(pop, clouds, h, t_lambda=None, fgw_dot_max=None):
+def strain_distribution(pop, clouds, h, t_lambda=None, fgw_dot_max=None, sub=None):
     """
     1D strain distribution dn/dlog(h) of the signals of a populated SuperRadCloudPop `clouds` from the
     BH population `pop` (a DiskBHPopulation), at the strains h. Returns (dn_dlogh, nu0).
 
     h            : (n_h,) strains
     t_lambda     : maximum time since saturation allowed by non-gravitational interactions [s], which can depend on
-                   the BH mass and spin and on the coupling lambda. None (no bound), a single value or an
-                   (n_M, n_chi) array describe one coupling and give dn_dlogh with shape (n_h,). A list of n_lambda
-                   values, or an (n_lambda, n_M, n_chi) array, describe n_lambda couplings: the distribution is
-                   computed for each of them and dn_dlogh has shape (n_lambda, n_h)
+                   the BH mass and spin and on the coupling lambda. None (no bound) or an (n_M, n_chi) array
+                   describe one coupling and give dn_dlogh with shape (n_h,). An (n_lambda, n_M, n_chi) array
+                   describes n_lambda couplings: the distribution is computed for each of them and dn_dlogh has
+                   shape (n_lambda, n_h)
     fgw_dot_max  : optional maximum spin-up rate allowed by the search [Hz/s]; default no bound
-
+    sub          : optional [i_min, i_max, j_min, j_max], the indices (both included) of the first and last bin in
+                   mass and in spin; includes the contribution of a sub-set of bins to the total distribution.
     """
     h = np.asarray(h, dtype=float)
+
+    # the grid of the clouds must cover exactly the mass and spin ranges of the population
+    for name, (lo, hi), edges in (("mass", (pop.m_min, pop.m_max), clouds.M_edges),
+                                  ("spin", (pop.chi_min, pop.chi_max), clouds.chi_edges)):
+        if not (np.isclose(lo, edges[0], rtol=1e-9, atol=1e-12) and np.isclose(hi, edges[-1], rtol=1e-9, atol=1e-12)):
+            raise ValueError(f"the {name} range of the population [{lo:g}, {hi:g}] does not match the grid of the clouds "
+                             f"[{edges[0]:g}, {edges[-1]:g}]; create the clouds on the mass and spin ranges of the population")
+
     grid = clouds.valid.shape
     t_lam = None if t_lambda is None else np.asarray(t_lambda, dtype=float)
-    if t_lam is None or t_lam.ndim == 0:
-        t_lambda_values, several = [t_lam], False
-    elif t_lam.ndim == 1:                                  # n_lambda values
-        t_lambda_values, several = list(t_lam), True
+    if t_lam is None:
+        t_lambda_values, several = [None], False
     elif t_lam.ndim == 2 and t_lam.shape == grid:           # one coupling, dependent on (M, chi)
         t_lambda_values, several = [t_lam], False
     elif t_lam.ndim == 3 and t_lam.shape[1:] == grid:       # n_lambda couplings, dependent on (M, chi)
         t_lambda_values, several = list(t_lam), True
     else:
-        raise ValueError(f"t_lambda must be None, a single value, a list of values, an (n_M, n_chi) = {grid} array "
-                         f"or an (n_lambda, n_M, n_chi) array, got shape {t_lam.shape}")
+        raise ValueError(f"t_lambda must be None, an (n_M, n_chi) = {grid} array or an (n_lambda, n_M, n_chi) array, "
+                         f"got shape {t_lam.shape}")
+
+    # block of bins that contribute
+    in_block = np.ones(grid, dtype=bool)
+    if sub is not None:
+        if len(sub) != 4:
+            raise ValueError("sub must be [i_min, i_max, j_min, j_max]")
+        i0, i1, j0, j1 = (default if v is None else operator.index(v)
+                          for v, default in zip(sub, (0, grid[0] - 1, 0, grid[1] - 1)))
+        if not (0 <= i0 <= i1 < grid[0] and 0 <= j0 <= j1 < grid[1]):
+            raise ValueError(f"sub = {list(sub)} is not a valid block of the {grid[0]} x {grid[1]} cells "
+                             f"(need 0 <= i_min <= i_max < {grid[0]} and 0 <= j_min <= j_max < {grid[1]})")
+        in_block[:] = False
+        in_block[i0:i1 + 1, j0:j1 + 1] = True
 
     # entries at invalid (M, chi) pairs are placeholders: keep them out of the products
     valid = clouds.valid
@@ -61,7 +83,7 @@ def strain_distribution(pop, clouds, h, t_lambda=None, fgw_dot_max=None):
     age = 0.5 * (pop.age_min + pop.age_max)
     weights = ((pop.mass_pdf(clouds.M_mid) * clouds.dM)[:, None]
                * (pop.spin_pdf(clouds.chi_mid) * clouds.dchi)[None, :]
-               * pop.age_pdf(age))
+               * pop.age_pdf(age)) * in_block
 
     dn_dlogh = []
     for t_lam_i in t_lambda_values:
@@ -83,7 +105,7 @@ if __name__ == "__main__":
     from superrad_cloud_pop import SuperRadCloudPop
 
     pop = DiskBHPopulation()
-    clouds = SuperRadCloudPop(1, 8e-13, 1, np.geomspace(5.0, 20.0, 16), np.linspace(0.0, 1.0, 11)).populate()
+    clouds = SuperRadCloudPop(1, 8e-13, 1, np.geomspace(pop.m_min, pop.m_max, 16), np.linspace(pop.chi_min, pop.chi_max, 11)).populate()
     h = np.logspace(-26, -23, 7)
     dn_dlogh, nu0 = strain_distribution(pop, clouds, h, fgw_dot_max=2e-12)
     print(clouds.summary())

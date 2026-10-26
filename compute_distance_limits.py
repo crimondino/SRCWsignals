@@ -31,18 +31,20 @@ def _roots(tau_th, tgw, tsr, d_h):
     return np.where(real, d_minus, np.nan), np.where(real, d_plus, np.nan)
 
 
-def _select(x, idx, n_pairs):
-    """None stays None, scalars stay scalars, (n_M, n_chi[, n_h]) arrays are restricted to the (M, chi) pairs
-    with flat indices idx (no copy if all n_pairs are used), giving (n_valid, 1) or (n_valid, n_h)."""
+def _select(x, idx, grid):
+    """None stays None, scalars stay scalars, (n_M, n_chi) arrays are restricted to the (M, chi) pairs with
+    flat indices idx (no copy if all pairs are used), giving (n_valid, 1)."""
     if x is None:
         return None
     x = np.asarray(x, dtype=float)
     if x.ndim == 0:
         return x
-    x = x.reshape((n_pairs,) + x.shape[2:])
-    if len(idx) < n_pairs:
+    if x.shape != grid:
+        raise ValueError(f"expected a scalar or an array with shape (n_M, n_chi) = {grid}, got shape {x.shape}")
+    x = x.reshape(-1)
+    if len(idx) < x.size:
         x = x[idx]
-    return x[:, None] if x.ndim == 1 else x
+    return x[:, None]
 
 
 def _scatter(values, idx, n_pairs, shape, fill):
@@ -69,9 +71,9 @@ def compute_distance_limits(hrd, tgw, tsr, h, tau_min, tau_max, valid=None, tsr_
     grid = hrd.shape
     valid = np.ones(grid, dtype=bool) if valid is None else np.asarray(valid, dtype=bool)
     n_pairs, idx = valid.size, np.flatnonzero(valid)
-    hrd, tgw, tsr = (_select(x, idx, n_pairs) for x in (hrd, tgw, tsr))
+    hrd, tgw, tsr = (_select(x, idx, grid) for x in (hrd, tgw, tsr))
     h = np.asarray(h, dtype=float)[None, :]
-    tsr_next, t_lambda, fgw_dot = (_select(x, idx, n_pairs) for x in (tsr_next, t_lambda, fgw_dot))
+    tsr_next, t_lambda, fgw_dot = (_select(x, idx, grid) for x in (tsr_next, t_lambda, fgw_dot))
 
     d_h = r_c_kpc * hrd / h
 

@@ -57,7 +57,7 @@ class DiskBHPopulation:
 
     def __init__(self,
                  n_total=1e8 * 0.85,
-                 m_min=5.0, m_max=20.0, mass_index=2.35,
+                 m_min=3.0, m_max=30.0, mass_index=2.35,
                  chi_min=0.0, chi_max=1.0,
                  age_min=0.0, age_max=10.0 * Gyr_s,
                  r_d_kpc=R_D_KPC_DEFAULT,

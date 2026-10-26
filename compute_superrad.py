@@ -41,17 +41,26 @@ _m2_growth_interp_cache = {}
 
 
 # %% m = 2 growth time
-def m2_growth_time(alpha, chi, spin):
-    """Growth time [s] of the m = 2 level at gravitational coupling alpha and BH spin chi, interpolated
-    from the tabulated values (NaN outside the table). The interpolator is built once per spin."""
+def _m2_growth_interpolator(spin):
+    """Interpolator of the log10 of the m = 2 growth time over (log10 alpha, chi), built once per spin.
+    Raises a ValueError if the table is not found."""
     if spin not in _m2_growth_interp_cache:
         tag = "scalar" if spin == 0 else "vector"
-        table = np.load(_M2_GROWTH_DIR / f"growth_time_m2_{tag}.npz")
+        path = _M2_GROWTH_DIR / f"growth_time_m2_{tag}.npz"
+        if not path.exists():
+            raise ValueError(f"m = 2 growth-time table '{path}' not found")
+        table = np.load(path)
         with np.errstate(divide="ignore", invalid="ignore"):
             log_tgrow = np.log10(table["tgrow"])
         _m2_growth_interp_cache[spin] = RegularGridInterpolator(
             (np.log10(table["alpha"]), table["chi"]), log_tgrow, bounds_error=False, fill_value=np.nan)
-    return 10.0**_m2_growth_interp_cache[spin]([np.log10(alpha), chi])[0]
+    return _m2_growth_interp_cache[spin]
+
+
+def m2_growth_time(alpha, chi, spin):
+    """Growth time [s] of the m = 2 level at gravitational coupling alpha and BH spin chi, interpolated
+    from the tabulated values (NaN outside the table). Raises a ValueError if the table is not found."""
+    return 10.0**_m2_growth_interpolator(spin)([np.log10(alpha), chi])[0]
 
 
 # %% SuperRad quantities
@@ -87,13 +96,49 @@ def _cloud_quantities(wf, M, chi, r_c_kpc):
     return dict(hrd=hrd, tgw=tgw, tsr=tsr, fgw_dot=fgw_dot, fgw_static=fgw_static, fgw_dyn0=fgw_dyn0, alpha=alpha)
 
 
+# Creating the SuperRad objects is slow (and so is the first cloud computed with a new object, which pays a one-time
+# warm-up of several seconds), while using an object is fast (about a millisecond per cloud). One object per spin and
+# level is therefore created the first time it is needed and reused by all later calls in the same process.
+_boson_cache = {}
+_m2_cloud_model_cache = {}
+
+
+def _get_boson(spin):
+    """UltralightBoson of the given spin (m = 1 level), created once per process."""
+    if spin not in _boson_cache:
+        from superrad.ultralight_boson import UltralightBoson
+        _boson_cache[spin] = UltralightBoson(spin=spin, model="relativistic")
+    return _boson_cache[spin]
+
+
+def _get_m2_cloud_model(spin):
+    """Cloud model of the given spin that SuperRad takes to the m = 2 level, created once per process."""
+    if spin not in _m2_cloud_model_cache:
+        from superrad.rel_sca_cloud import RelScalar
+        from superrad.rel_vec_cloud import RelVector
+
+        # Force SuperRad onto the m = 2 level: MatchedWaveform walks m = 1, 2, ... and stops at the first m
+        # for which omega_real(m, ...) < m * OmegaBH. Making the m = 1 call return +inf fails that check, so
+        # the loop moves on to m = 2; everything else (omega_real, omega_imag, power_gw, the saturation
+        # iteration, ...) for m = 2 is untouched.
+        base_cls = RelScalar if spin == 0 else RelVector
+
+        class _ForceM2(base_cls):
+            def omega_real(self, m, alpha, abh, Mcloud):
+                if m == 1:
+                    return np.inf
+                return super().omega_real(m, alpha, abh, Mcloud)
+
+        _m2_cloud_model_cache[spin] = _ForceM2()
+    return _m2_cloud_model_cache[spin]
+
+
 def compute_superrad_m1(M_mid, chi_mid, mu_eV, spin, r_c_kpc=R_D_KPC_DEFAULT):
     """Quantities of the m = 1 level (the level SuperRad selects wherever it is superradiant), plus tsr_next."""
-    from superrad.ultralight_boson import UltralightBoson
-
+    _m2_growth_interpolator(spin)       # fail here, not inside the loop that skips the clouds SuperRad cannot compute
     out = _empty_grids(len(M_mid), len(chi_mid))
     out["tsr_next"] = np.full((len(M_mid), len(chi_mid)), np.inf)
-    boson = UltralightBoson(spin=spin, model="relativistic")
+    boson = _get_boson(spin)
 
     for i, M in enumerate(M_mid):
         for j, chi in enumerate(chi_mid):
@@ -118,22 +163,8 @@ def compute_superrad_m1(M_mid, chi_mid, mu_eV, spin, r_c_kpc=R_D_KPC_DEFAULT):
 def compute_superrad_m2(M_mid, chi_mid, mu_eV, spin, r_c_kpc=R_D_KPC_DEFAULT):
     """Quantities of the m = 2 level, also where the m = 1 level would be superradiant."""
     from superrad.matched_waveform import MatchedWaveform
-    from superrad.rel_sca_cloud import RelScalar
-    from superrad.rel_vec_cloud import RelVector
 
-    # Force SuperRad onto the m = 2 level: MatchedWaveform walks m = 1, 2, ... and stops at the first m
-    # for which omega_real(m, ...) < m * OmegaBH. Making the m = 1 call return +inf fails that check, so
-    # the loop moves on to m = 2; everything else (omega_real, omega_imag, power_gw, the saturation
-    # iteration, ...) for m = 2 is untouched.
-    base_cls = RelScalar if spin == 0 else RelVector
-
-    class _ForceM2(base_cls):
-        def omega_real(self, m, alpha, abh, Mcloud):
-            if m == 1:
-                return np.inf
-            return super().omega_real(m, alpha, abh, Mcloud)
-
-    cloud_model = _ForceM2()
+    cloud_model = _get_m2_cloud_model(spin)
     out = _empty_grids(len(M_mid), len(chi_mid))
     out["tsr_next"] = np.full((len(M_mid), len(chi_mid)), np.inf)
 
