@@ -17,3 +17,4 @@ e_charge      = (4.0 * 3.141592653589793 * alpha_em) ** 0.5   # electron charge 
 M_sun_eV      = M_sun / eV_to_g       # solar mass [eV]
 r_obs_kpc   = 8.0 # SSB distance from Galactic center [kpc]
 v_phi_obs_kms = 240.0 # SSB azimuthal velocity [km/s]
+v_escape_MW_kms = 550.0 # Milky Way escape velocity [km/s]

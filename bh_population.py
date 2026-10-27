@@ -19,7 +19,7 @@ from pathlib import Path
 import numpy as np
 from scipy.interpolate import CubicHermiteSpline, CubicSpline
 
-from constants import Gyr_s, r_obs_kpc, v_phi_obs_kms
+from constants import Gyr_s, r_obs_kpc, v_phi_obs_kms, v_escape_MW_kms
 
 R_D_KPC_DEFAULT = 2.15          # default disk scale length [kpc]
 _SPATIAL_TABLE = Path(__file__).resolve().parent / "data" / "disk_spatial_integral_collapsed.npz"
@@ -77,6 +77,8 @@ class DiskBHPopulation:
         if sigmav_kms <= 0:
             raise ValueError(f"sigmav_kms must be positive, got {sigmav_kms}")
 
+        self._params = dict(n_total=n_total, m_min=m_min, m_max=m_max, mass_index=mass_index, chi_min=chi_min,
+                            chi_max=chi_max, age_min=age_min, age_max=age_max, r_d_kpc=r_d_kpc, sigmav_kms=sigmav_kms)
         self._n_total = n_total
         self._m_min, self._m_max, self._mass_index = m_min, m_max, mass_index
         self._chi_min, self._chi_max = chi_min, chi_max
@@ -115,6 +117,23 @@ class DiskBHPopulation:
     r_d_kpc    = _readonly("r_d_kpc")
     sigmav_kms = _readonly("sigmav_kms")
 
+    def restricted(self, m_min=None, m_max=None, chi_min=None, chi_max=None, age_min=None, age_max=None):
+        """
+        New population with the mass, spin and/or age range restricted to a sub-range (the bounds that are
+        not given are kept). The normalizations of the mass, spin and age pdfs are recomputed for the new
+        ranges, while the number of BHs n_total and the spatial and velocity distributions are unchanged:
+        the same BHs are now distributed over the restricted ranges. The new ranges must lie inside the
+        current ones.
+        """
+        new = {k: v for k, v in dict(m_min=m_min, m_max=m_max, chi_min=chi_min, chi_max=chi_max,
+                                     age_min=age_min, age_max=age_max).items() if v is not None}
+        for key, value in new.items():
+            lo, hi = self._params[key[:-4] + "_min"], self._params[key[:-4] + "_max"]
+            tol = 1e-12 * max(abs(lo), abs(hi))
+            if not lo - tol <= value <= hi + tol:
+                raise ValueError(f"{key} = {value:g} is outside the current range [{lo:g}, {hi:g}]")
+        return DiskBHPopulation(**{**self._params, **new})
+
     # ------------------------------------------------------------------
     # Distributions
     # ------------------------------------------------------------------
@@ -150,9 +169,39 @@ class DiskBHPopulation:
                         225.0 + 3.75 * (rho - 1.8),
                         240.0)))
 
-    def los_velocity(self, rho_kpc, phi, d_kpc=None):
+    def los_velocity(self, rho_kpc, alpha):
         """
-        Mean line-of-sight velocity of the disk BHs relative to the observer [km/s].
+        Mean line-of-sight velocity of the disk BHs relative to the observer [km/s], at Galactocentric radius
+        rho [kpc] and observer-centred azimuthal angle alpha on the disk (the angle of the spatial integral):
+        [<v_phi>_sun - <v_phi>(rho) r_sun / rho] sin(alpha).
+        """
+        rho = np.asarray(rho_kpc, dtype=float)
+        alpha = np.asarray(alpha, dtype=float)
+        return (v_phi_obs_kms - self.rotation_velocity(rho) * r_obs_kpc / rho) * np.sin(alpha)
+
+    def los_velocity_pdf(self, v_los_kms, rho_kpc, alpha):
+        """
+        Normalized pdf of the line-of-sight velocity distribution [(km/s)^-1] (alpha is the observer-centred angle).
+        It is set to zero for BHs that are not bound to the Galaxy: in the Galactic frame the BH velocity is below
+        the escape velocity, so that |v_los - v_phi_obs sin(alpha)| < v_escape_MW_kms.
+        """
+        v_los = np.asarray(v_los_kms, dtype=float)
+        dv = v_los - self.los_velocity(rho_kpc, alpha)
+        bound = np.abs(v_los - v_phi_obs_kms * np.sin(alpha)) < v_escape_MW_kms
+        return np.where(bound, self._vel_norm * np.exp(-0.5 * (dv / self._sigmav_kms)**2), 0.0)
+
+    def los_velocity_pdf_sym(self, v_los_kms, rho_kpc, alpha):
+        """
+        Symmetrized line-of-sight velocity pdf [(km/s)^-1], the average of los_velocity_pdf at v_los and -v_los
+        (alpha is the observer-centred angle); the escape velocity cut is applied to each term.
+        """
+        v_los = np.asarray(v_los_kms, dtype=float)
+        return 0.5 * (self.los_velocity_pdf(v_los, rho_kpc, alpha) + self.los_velocity_pdf(-v_los, rho_kpc, alpha))
+
+    def los_velocity_galactocentric(self, rho_kpc, phi, d_kpc=None):
+        """
+        Mean line-of-sight velocity of the disk BHs relative to the observer [km/s], at Galactocentric radius rho [kpc]
+        and Galactocentric azimuthal angle phi (d_kpc, the distance to the observer, is computed if not given).
         """
         rho = np.asarray(rho_kpc, dtype=float)
         phi = np.asarray(phi, dtype=float)
@@ -160,20 +209,20 @@ class DiskBHPopulation:
             d_kpc = np.sqrt(np.maximum(rho**2 + r_obs_kpc**2 - 2.0 * rho * r_obs_kpc * np.cos(phi), 1e-30))
         return (v_phi_obs_kms * rho - self.rotation_velocity(rho) * r_obs_kpc) * np.sin(phi) / d_kpc
 
-    def los_velocity_pdf(self, v_los_kms, rho_kpc, phi, d_kpc=None):
+    def los_velocity_pdf_galactocentric(self, v_los_kms, rho_kpc, phi, d_kpc=None):
         """
-        Normalized pdf of the line-of-sight velocity distribution [(km/s)^-1].
+        Normalized pdf of the line-of-sight velocity distribution [(km/s)^-1] (Galactocentric angle phi).
         """
         v_los = np.asarray(v_los_kms, dtype=float)
-        dv = v_los - self.los_velocity(rho_kpc, phi, d_kpc)
+        dv = v_los - self.los_velocity_galactocentric(rho_kpc, phi, d_kpc)
         return self._vel_norm * np.exp(-0.5 * (dv / self._sigmav_kms)**2)
 
-    def los_velocity_pdf_sym(self, v_los_kms, rho_kpc, phi, d_kpc=None):
+    def los_velocity_pdf_sym_galactocentric(self, v_los_kms, rho_kpc, phi, d_kpc=None):
         """
-        Symmetrized line-of-sight velocity pdf [(km/s)^-1].
+        Symmetrized line-of-sight velocity pdf [(km/s)^-1] (Galactocentric angle phi).
         """
         v_los = np.asarray(v_los_kms, dtype=float)
-        mu = self.los_velocity(rho_kpc, phi, d_kpc)
+        mu = self.los_velocity_galactocentric(rho_kpc, phi, d_kpc)
         inv_sigma = 1.0 / self._sigmav_kms
         return 0.5 * self._vel_norm * (np.exp(-0.5 * ((v_los - mu) * inv_sigma)**2)
                                        + np.exp(-0.5 * ((v_los + mu) * inv_sigma)**2))
