@@ -26,23 +26,27 @@ from t_lambda_vector import t_lambda_vector
 
 
 # %% 1D distribution
-def strain_distribution(pop, clouds, h, coupling=None, fgw_dot_max=None, sub=None, tol=0.01):
+def strain_distribution(pop, clouds, h, coupling=None, fgw_dot_max=None, sub=None, cumulative=None):
     """
     1D strain distribution dn/dlog(h) of the signals of a populated SuperRadCloudPop `clouds` from the
-    BH population `pop` (a DiskBHPopulation), at the strains h. Returns (dn_dlogh, nu0).
+    BH population `pop` (a DiskBHPopulation), at the strains h. Returns (dn_dlogh, nu0), or with the cumulative
+    distribution as described below.
 
     h            : (n_h,) strains
     coupling     : non-gravitational coupling lambda: None (no coupling), a single value or a list of n_lambda values.
-                   The maximum time t_lambda after saturation allowed by the coupling, which depends on the BH mass and
-                   spin, is computed from lambda: with t_lambda_vector for a vector boson (lambda is the kinetic mixing)
-                   and t_lambda_scalar for a scalar boson. For a list the distribution is computed for each value and
-                   dn_dlogh has shape (n_lambda, n_h), otherwise (n_h,)
-    fgw_dot_max  : optional maximum spin-up rate allowed by the search [Hz/s]; default no bound
-    tol          : tolerance on the validity of the GW-driven evolution of the cloud, which sets t_lambda
+                   The maximum time t_lambda after saturation allowed by the coupling is computed from lambda. 
+                   For a list of lambdas the distribution is computed for each value and dn_dlogh has shape (n_lambda, n_h), otherwise (n_h,)
+    fgw_dot_max  : optional maximum spin-up rate allowed by the search [Hz/s].
     sub          : optional [i_min, i_max, j_min, j_max], the indices (both included) of the first and last bin in
                    mass and in spin; includes the contribution of a sub-set of bins to the total distribution.
+    cumulative   : None (default), 'both' or 'only': whether the cumulative distribution N_events(>h), is computed from dn/dlog(h).
+                   It is given for h[:-1]. None returns (dn_dlogh, nu0), 'both' returns (dn_dlogh, N_events, nu0) and 'only' returns (N_events, nu0).
     """
+    if cumulative not in (None, "both", "only"):
+        raise ValueError("cumulative must be None, 'both' or 'only'")
     h = np.asarray(h, dtype=float)
+    if cumulative is not None and (h.ndim != 1 or np.any(h <= 0) or np.any(np.diff(h) <= 0)):
+        raise ValueError("h must be a 1D array of positive, increasing strains to compute the cumulative distribution")
 
     # the grid of the clouds must cover exactly the mass and spin ranges of the population
     for name, (lo, hi), edges in (("mass", (pop.m_min, pop.m_max), clouds.M_edges),
@@ -60,13 +64,13 @@ def strain_distribution(pop, clouds, h, coupling=None, fgw_dot_max=None, sub=Non
         if np.ndim(coupling) > 1:
             raise ValueError("coupling must be None, a single value or a list of values")
         if clouds.spin == 1:
-            t_lam = t_lambda_vector(clouds, coupling, tol)
+            t_lam = t_lambda_vector(clouds, coupling)
         else:
             try:
                 from t_lambda_scalar import t_lambda_scalar
             except ImportError:
                 raise NotImplementedError("the coupling of a scalar boson is not implemented yet (t_lambda_scalar)") from None
-            t_lam = t_lambda_scalar(clouds, coupling, tol)
+            t_lam = t_lambda_scalar(clouds, coupling)
         several = np.ndim(coupling) == 1
         t_lambda_values = list(t_lam) if several else [t_lam]
 
@@ -105,7 +109,14 @@ def strain_distribution(pop, clouds, h, coupling=None, fgw_dot_max=None, sub=Non
         dn_dlogh.append(pop.n_total / np.pi * np.sum(weights[:, :, None] * d_h_tilde * tgw * S, axis=(0, 1)))
 
     nu0 = clouds.mu_eV / (np.pi * hbar_eV_s)
-    return (np.array(dn_dlogh) if several else dn_dlogh[0]), nu0
+    dn_dlogh = np.array(dn_dlogh) if several else dn_dlogh[0]
+    if cumulative is None:
+        return dn_dlogh, nu0
+
+    # number of signals with strain above each h: integral of dn/dlog(h) from h to the largest h
+    area = 0.5 * (dn_dlogh[..., 1:] + dn_dlogh[..., :-1]) * np.diff(np.log(h))
+    n_events = np.cumsum(area[..., ::-1], axis=-1)[..., ::-1]
+    return (dn_dlogh, n_events, nu0) if cumulative == "both" else (n_events, nu0)
 
 
 # %% Example

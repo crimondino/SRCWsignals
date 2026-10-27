@@ -26,6 +26,7 @@ import numpy as np
 from constants import G_cgs, M_sun, M_sun_eV, alpha_em, c_cgs, e_charge, hbar_eV_s, m_electron_eV
 
 ALPHA_FIT_MAX = 0.5          # the fit of F(alpha) is valid up to about this alpha
+eps_tol = 0.01               # tolerance on the validity of the GW-driven evolution of the cloud, which sets t_lambda
 
 
 # %% Cloud mass evolution
@@ -102,7 +103,7 @@ def _threshold_ratio(r, tol):
     return out
 
 
-def t_lambda_vector(clouds, eps, tol=0.01):
+def t_lambda_vector(clouds, eps):
     """
     t_lambda [s] for the kinetic-mixing couplings eps (scalar or 1D array) on the (M, chi) grid of a populated
     SuperRadCloudPop `clouds` of a vector boson in the m = 1 or m = 2 level. Returns an array with shape (n_M, n_chi) for a
@@ -111,7 +112,7 @@ def t_lambda_vector(clouds, eps, tol=0.01):
     The coupling is effective where the pair production rate of the cloud exceeds alpha mu (Gamma_pair / (alpha mu) >= 1),
     which depends on the BH mass and spin through the cloud mass at saturation, Mc0. Where it is not, t_lambda is infinite.
     Where it is, t_lambda is, for the m = 1 level, the time at which the GW-driven evolution of the cloud (with the
-    tolerance tol) stops being valid because of the electromagnetic emission, and zero for the m = 2 level.
+    tolerance eps_tol) stops being valid because of the electromagnetic emission, and zero for the m = 2 level.
     It is infinite for eps = 0, and NaN at the (M, chi) pairs without a cloud and, for m = 1, where F(alpha) is not positive
     (alpha >~ 0.7), where the fit does not apply; a warning is issued if alpha is above the range of validity of the fit for
     any of the clouds.
@@ -143,7 +144,7 @@ def t_lambda_vector(clouds, eps, tol=0.01):
         with np.errstate(divide="ignore", invalid="ignore"):
             r = (t_M[:, None] / (eps_b**2 * F)) / tgw               # tau_EM / tau_GW, (..., n_M, n_chi)
             r = np.where(F > 0, r, np.nan)
-            t_em = tgw * _threshold_ratio(np.where(np.isnan(r), 0.0, r), tol)
+            t_em = tgw * _threshold_ratio(np.where(np.isnan(r), 0.0, r), eps_tol)
         t_lam = np.where(np.isnan(r), np.nan, np.where(effective, t_em, np.inf))
     return np.where(valid, t_lam, np.nan)
 
