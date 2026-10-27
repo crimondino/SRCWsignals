@@ -14,9 +14,9 @@ arrays with shape (n_M, n_chi) (entries are filled only where valid is True):
                 saturated cloud mass [Hz]; the GW frequency at saturation is fgw_static + fgw_dyn0
     Mc0         cloud mass at saturation [Msun]
     valid       True where SuperRad returns a cloud of the requested level with finite quantities
-    tsr_next    growth time of the next level, m + 1 [s]; for m = 1 it is the m = 2 growth time from the
-                tabulated values in data/growth_time_m2_{scalar,vector}.npz (inf where not available), for
-                m = 2 it is inf (the m = 3 growth time is not computed)
+    tsr_next    growth time of the next level, m + 1 [s], from the tabulated values in
+                data/growth_time_m{m+1}_{scalar,vector}.npz (inf where not available): m = 2 (scalar and vector)
+                for m = 1, and m = 3 (vector only) for m = 2; for the scalar m = 2 level it is inf
 
 Units: seconds for times, Hz for frequencies, BH masses in Msun.
 """
@@ -37,31 +37,35 @@ from scipy.interpolate import RegularGridInterpolator
 
 from bh_population import R_D_KPC_DEFAULT
 
-_M2_GROWTH_DIR = _HERE / "data"
-_m2_growth_interp_cache = {}
+_M_NEXT_GROWTH_DIR = _HERE / "data"
+_m_next_growth_interp_cache = {}
 
 
-# %% m = 2 growth time
-def _m2_growth_interpolator(spin):
-    """Interpolator of the log10 of the m = 2 growth time over (log10 alpha, chi), built once per spin.
-    Raises a ValueError if the table is not found."""
-    if spin not in _m2_growth_interp_cache:
+# %% Growth time of the next level
+def _m_next_growth_interpolator(m, spin):
+    """Interpolator of the log10 of the growth time of the level m + 1 over (log10 alpha, chi), built once per
+    (m, spin). Raises a ValueError if the table is not found; for scalars only m = 1 (the m = 2 level) is
+    available."""
+    if spin == 0 and m != 1:
+        raise ValueError(f"the next-level growth time of a scalar is only available for m = 1, got m = {m}")
+    if (m, spin) not in _m_next_growth_interp_cache:
         tag = "scalar" if spin == 0 else "vector"
-        path = _M2_GROWTH_DIR / f"growth_time_m2_{tag}.npz"
+        path = _M_NEXT_GROWTH_DIR / f"growth_time_m{m + 1}_{tag}.npz"
         if not path.exists():
-            raise ValueError(f"m = 2 growth-time table '{path}' not found")
+            raise ValueError(f"m = {m + 1} growth-time table '{path}' not found")
         table = np.load(path)
         with np.errstate(divide="ignore", invalid="ignore"):
             log_tgrow = np.log10(table["tgrow"])
-        _m2_growth_interp_cache[spin] = RegularGridInterpolator(
+        _m_next_growth_interp_cache[(m, spin)] = RegularGridInterpolator(
             (np.log10(table["alpha"]), table["chi"]), log_tgrow, bounds_error=False, fill_value=np.nan)
-    return _m2_growth_interp_cache[spin]
+    return _m_next_growth_interp_cache[(m, spin)]
 
 
-def m2_growth_time(alpha, chi, spin):
-    """Growth time [s] of the m = 2 level at gravitational coupling alpha and BH spin chi, interpolated
-    from the tabulated values (NaN outside the table). Raises a ValueError if the table is not found."""
-    return 10.0**_m2_growth_interpolator(spin)([np.log10(alpha), chi])[0]
+def m_next_growth_time(m, alpha, chi, spin):
+    """Growth time [s] of the level m + 1 at gravitational coupling alpha and BH spin chi, interpolated
+    from the tabulated values (NaN outside the table). Raises a ValueError if the table is not found; for
+    scalars only m = 1 is available."""
+    return 10.0**_m_next_growth_interpolator(m, spin)([np.log10(alpha), chi])[0]
 
 
 # %% SuperRad quantities
@@ -139,7 +143,7 @@ def _get_m2_cloud_model(spin):
 
 def compute_superrad_m1(M_mid, chi_mid, mu_eV, spin, r_c_kpc=R_D_KPC_DEFAULT):
     """Quantities of the m = 1 level (the level SuperRad selects wherever it is superradiant), plus tsr_next."""
-    _m2_growth_interpolator(spin)       # fail here, not inside the loop that skips the clouds SuperRad cannot compute
+    _m_next_growth_interpolator(1, spin)      # fail here, not inside the loop that skips the clouds SuperRad cannot compute
     out = _empty_grids(len(M_mid), len(chi_mid))
     out["tsr_next"] = np.full((len(M_mid), len(chi_mid)), np.inf)
     boson = _get_boson(spin)
@@ -151,7 +155,7 @@ def compute_superrad_m1(M_mid, chi_mid, mu_eV, spin, r_c_kpc=R_D_KPC_DEFAULT):
                 if wf.azimuthal_num() != 1:
                     continue
                 q = _cloud_quantities(wf, M, chi, r_c_kpc)
-                t2 = m2_growth_time(wf._mu * M, chi, spin)
+                t2 = m_next_growth_time(1, wf._mu * M, chi, spin)
                 if np.isfinite(t2) and t2 > 0:
                     out["tsr_next"][i, j] = t2
                 if q is None:
@@ -165,9 +169,12 @@ def compute_superrad_m1(M_mid, chi_mid, mu_eV, spin, r_c_kpc=R_D_KPC_DEFAULT):
 
 
 def compute_superrad_m2(M_mid, chi_mid, mu_eV, spin, r_c_kpc=R_D_KPC_DEFAULT):
-    """Quantities of the m = 2 level, also where the m = 1 level would be superradiant."""
+    """Quantities of the m = 2 level, also where the m = 1 level would be superradiant, plus tsr_next (the m = 3
+    growth time, for vectors only; it stays inf for scalars)."""
     from superrad.matched_waveform import MatchedWaveform
 
+    if spin == 1:
+        _m_next_growth_interpolator(2, spin)    # fail here, not inside the loop that skips the clouds SuperRad cannot compute
     cloud_model = _get_m2_cloud_model(spin)
     out = _empty_grids(len(M_mid), len(chi_mid))
     out["tsr_next"] = np.full((len(M_mid), len(chi_mid)), np.inf)
@@ -179,6 +186,10 @@ def compute_superrad_m2(M_mid, chi_mid, mu_eV, spin, r_c_kpc=R_D_KPC_DEFAULT):
                 if wf.azimuthal_num() != 2:
                     continue
                 q = _cloud_quantities(wf, M, chi, r_c_kpc)
+                if spin == 1:
+                    t3 = m_next_growth_time(2, wf._mu * M, chi, spin)
+                    if np.isfinite(t3) and t3 > 0:
+                        out["tsr_next"][i, j] = t3
                 if q is None:
                     continue
                 for key in ("hrd", "tgw", "tsr", "fgw_dot", "fgw_static", "fgw_dyn0", "Mc0"):
