@@ -31,25 +31,29 @@ _CHUNK = 32     # (h, interval) pairs of a cloud that are processed at once, to 
 
 
 # %% Frequency range
-def frequency_range(pop, clouds):
-    """
-    (f_min, f_max) [Hz]: the range of GW frequencies in which the signals of the clouds are located.
+def _clipped_distances(pop, lim):
+    """The distance intervals [d_lo, d_hi] of `lim` clipped to the range of distances of the 1D spatial integral
+    (no contribution from outside of it), each with shape (n_M, n_chi, n_h, 2)."""
+    d_min, d_max = pop.spatial_distance_range_kpc
+    return np.clip(lim["d_lo"], d_min, d_max), np.clip(lim["d_hi"], d_min, d_max)
 
-    The self-gravity of the cloud lowers the GW frequency (fgw_dyn0 < 0), so the frequency emitted by a cloud rises from
-    fgw_static + fgw_dyn0 (saturation) to fgw_static (the cloud mass has decayed away). The range of the valid (M, chi) pairs
-    is padded on both sides by the Doppler shift of a line-of-sight velocity of v_phi_obs_kms + 5 sigma_v, with sigma_v
-    the velocity dispersion of the population.
-    Without valid pairs it is the Doppler range around the bare frequency mu / (pi hbar).
+
+def frequency_range(pop, clouds, lim):
+    """
+    (f_min, f_max) [Hz]: the range of GW frequencies in which the signals of the clouds are located, from the distance
+    intervals `lim` (the output of clouds.distance_limits) that contribute.
     """
     pop.check_grid(clouds)
     doppler_frac = (v_phi_obs_kms + 5.0 * pop.sigmav_kms) / c_kms
-    valid = clouds.valid
-    if not valid.any():
+    d_a, d_b = _clipped_distances(pop, lim)
+    support = (d_b > d_a) & clouds.valid[:, :, None, None]
+    if not support.any():
         nu0 = clouds.mu_eV / (np.pi * hbar_eV_s)
         return nu0 * (1.0 - doppler_frac), nu0 * (1.0 + doppler_frac)
 
-    f_lo = (clouds.fgw_static + clouds.fgw_dyn0)[valid].min()
-    f_hi = clouds.fgw_static[valid].max()
+    f_static, f_dyn0, d_h = clouds.fgw_static[:, :, None, None], clouds.fgw_dyn0[:, :, None, None], lim["d_h"][..., None]
+    f_lo = (f_static + f_dyn0 * d_b / d_h)[support].min()
+    f_hi = (f_static + f_dyn0 * d_a / d_h)[support].max()
     return f_lo * (1.0 - doppler_frac), f_hi * (1.0 + doppler_frac)
 
 
@@ -72,19 +76,17 @@ def spatial_integral_velocity(pop, clouds, lim, freq):
     Returns an array with shape (n_M, n_chi, n_h, n_f); it is 0 at the invalid (M, chi) pairs.
     """
     freq = np.asarray(freq, dtype=float)
-    d_lo, d_hi, d_h_grid = lim["d_lo"], lim["d_hi"], lim["d_h"]
+    d_lo, d_hi = _clipped_distances(pop, lim)
+    d_h_grid = lim["d_h"]
     S = np.zeros(d_lo.shape[:3] + (len(freq),))
     xd, wd = np.polynomial.legendre.leggauss(N_D)
     xa, wa = np.polynomial.legendre.leggauss(N_ALPHA)
     v = 0.5 * (xd + 1.0)
     r = r_obs_kpc
-    d_range = pop.spatial_distance_range_kpc
 
     for i, j in np.argwhere(clouds.valid):
-        # the distances are clipped to the range of the 1D spatial integral (no contribution from outside of it)
-        a, b = np.clip(d_lo[i, j], d_range[0], d_range[1]), np.clip(d_hi[i, j], d_range[0], d_range[1])
-        i_h, i_int = np.nonzero(b > a)                                    # (h, interval) pairs with support
-        a, b = a[i_h, i_int], b[i_h, i_int]
+        i_h, i_int = np.nonzero(d_hi[i, j] > d_lo[i, j])                 # (h, interval) pairs with support
+        a, b = d_lo[i, j][i_h, i_int], d_hi[i, j][i_h, i_int]
         if len(a) == 0:
             continue
         # The integrand is not smooth at the Galactic centre (d = r_obs, alpha = pi), where rho = 0, and it is
@@ -127,7 +129,7 @@ def strain_freq_distribution(pop, clouds, h, fgw_dot_max=None):
     """
     2D distribution dn / (dlog h dnu) [1/Hz] of the signals of a populated SuperRadCloudPop `clouds` from the BH population
     `pop` (a DiskBHPopulation), at the strains h and the frequencies of a grid of N_FREQ equally spaced values over
-    frequency_range(pop, clouds). Returns (dn_dlogh_dnu, freq), with dn_dlogh_dnu of shape (n_h, N_FREQ) and freq the (N_FREQ,) grid [Hz].
+    frequency_range (the range of the frequencies of the signals that contribute). Returns (dn_dlogh_dnu, freq), with dn_dlogh_dnu of shape (n_h, N_FREQ) and freq the (N_FREQ,) grid [Hz].
 
     h            : (n_h,) strains
     fgw_dot_max  : optional maximum spin-up rate allowed by the search [Hz/s].
@@ -135,10 +137,10 @@ def strain_freq_distribution(pop, clouds, h, fgw_dot_max=None):
     The integral over the frequency of dn / (dlog h dnu) is the 1D distribution dn / dlog h of strain_distribution
     (at zero coupling), as long as the grid resolves the frequency spread of the signals.
     """
-    f_min, f_max = frequency_range(pop, clouds)
-    freq = np.linspace(f_min, f_max, N_FREQ)
     h = np.asarray(h, dtype=float)
     lim = clouds.distance_limits(h, pop.age_min, pop.age_max, fgw_dot_max=fgw_dot_max)
+    f_min, f_max = frequency_range(pop, clouds, lim)
+    freq = np.linspace(f_min, f_max, N_FREQ)
     S = spatial_integral_velocity(pop, clouds, lim, freq)          # (n_M, n_chi, n_h, n_f)
 
     # entries at invalid (M, chi) pairs are placeholders: keep them out of the products
