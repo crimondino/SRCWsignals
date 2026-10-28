@@ -43,8 +43,9 @@ _m_next_growth_interp_cache = {}
 
 # %% Growth time of the next level
 def _m_next_growth_interpolator(m, spin):
-    """Interpolator of the log10 of the growth time of the level m + 1 over (log10 alpha, chi), built once per
-    (m, spin). Raises a ValueError if the table is not found; for scalars only m = 1 (the m = 2 level) is
+    """(interpolator, Mbh0) for the growth time of the level m + 1, built once per (m, spin). The interpolator is of
+    the log10 of the growth time [s] of a BH of mass Mbh0 [Msun] (the reference mass of the table) over
+    (log10 alpha, chi). Raises a ValueError if the table is not found; for scalars only m = 1 (the m = 2 level) is
     available."""
     if spin == 0 and m != 1:
         raise ValueError(f"the next-level growth time of a scalar is only available for m = 1, got m = {m}")
@@ -56,16 +57,19 @@ def _m_next_growth_interpolator(m, spin):
         table = np.load(path)
         with np.errstate(divide="ignore", invalid="ignore"):
             log_tgrow = np.log10(table["tgrow"])
-        _m_next_growth_interp_cache[(m, spin)] = RegularGridInterpolator(
-            (np.log10(table["alpha"]), table["chi"]), log_tgrow, bounds_error=False, fill_value=np.nan)
+        interp = RegularGridInterpolator((np.log10(table["alpha"]), table["chi"]), log_tgrow,
+                                         bounds_error=False, fill_value=np.nan)
+        _m_next_growth_interp_cache[(m, spin)] = (interp, float(table["Mbh0"]))
     return _m_next_growth_interp_cache[(m, spin)]
 
 
-def m_next_growth_time(m, alpha, chi, spin):
-    """Growth time [s] of the level m + 1 at gravitational coupling alpha and BH spin chi, interpolated
-    from the tabulated values (NaN outside the table). Raises a ValueError if the table is not found; for
-    scalars only m = 1 is available."""
-    return 10.0**_m_next_growth_interpolator(m, spin)([np.log10(alpha), chi])[0]
+def m_next_growth_time(m, alpha, chi, M, spin):
+    """Growth time [s] of the level m + 1 for a BH of mass M [Msun] at gravitational coupling alpha and spin chi,
+    interpolated from the tabulated values (NaN outside the table). The tables are computed at a reference BH mass
+    Mbh0; at fixed alpha the growth time is proportional to M, so the interpolated value is multiplied by M / Mbh0. Raises a ValueError if the table is not
+    found; for scalars only m = 1 is available."""
+    interp, Mbh0 = _m_next_growth_interpolator(m, spin)
+    return 10.0**interp([np.log10(alpha), chi])[0] * M / Mbh0
 
 
 # %% SuperRad quantities
@@ -155,7 +159,7 @@ def compute_superrad_m1(M_mid, chi_mid, mu_eV, spin, r_c_kpc=R_D_KPC_DEFAULT):
                 if wf.azimuthal_num() != 1:
                     continue
                 q = _cloud_quantities(wf, M, chi, r_c_kpc)
-                t2 = m_next_growth_time(1, wf._mu * M, chi, spin)
+                t2 = m_next_growth_time(1, wf._mu * M, chi, M, spin)
                 if np.isfinite(t2) and t2 > 0:
                     out["tsr_next"][i, j] = t2
                 if q is None:
@@ -187,7 +191,7 @@ def compute_superrad_m2(M_mid, chi_mid, mu_eV, spin, r_c_kpc=R_D_KPC_DEFAULT):
                     continue
                 q = _cloud_quantities(wf, M, chi, r_c_kpc)
                 if spin == 1:
-                    t3 = m_next_growth_time(2, wf._mu * M, chi, spin)
+                    t3 = m_next_growth_time(2, wf._mu * M, chi, M, spin)
                     if np.isfinite(t3) and t3 > 0:
                         out["tsr_next"][i, j] = t3
                 if q is None:

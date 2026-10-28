@@ -21,7 +21,7 @@ import operator
 
 import numpy as np
 
-from constants import hbar_eV_s
+from constants import freq_unit_conversion, hbar_eV_s
 from t_lambda_vector import t_lambda_vector
 
 
@@ -104,7 +104,7 @@ def strain_distribution(pop, clouds, h, coupling=None, fgw_dot_max=None, sub=Non
         d_h_tilde = np.where(valid[:, :, None], lim["d_h"], 0.0) / pop.r_d_kpc
         dn_dlogh.append(pop.n_total / np.pi * np.sum(weights[:, :, None] * d_h_tilde * tgw * S, axis=(0, 1)))
 
-    nu0 = clouds.mu_eV / (np.pi * hbar_eV_s)
+    nu0 = freq_unit_conversion * clouds.mu_eV / (np.pi * hbar_eV_s)
     dn_dlogh = np.array(dn_dlogh) if several else dn_dlogh[0]
     if cumulative is None:
         return dn_dlogh, nu0
