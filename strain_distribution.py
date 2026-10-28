@@ -49,11 +49,7 @@ def strain_distribution(pop, clouds, h, coupling=None, fgw_dot_max=None, sub=Non
         raise ValueError("h must be a 1D array of positive, increasing strains to compute the cumulative distribution")
 
     # the grid of the clouds must cover exactly the mass and spin ranges of the population
-    for name, (lo, hi), edges in (("mass", (pop.m_min, pop.m_max), clouds.M_edges),
-                                  ("spin", (pop.chi_min, pop.chi_max), clouds.chi_edges)):
-        if not (np.isclose(lo, edges[0], rtol=1e-9, atol=1e-12) and np.isclose(hi, edges[-1], rtol=1e-9, atol=1e-12)):
-            raise ValueError(f"the {name} range of the population [{lo:g}, {hi:g}] does not match the grid of the clouds "
-                             f"[{edges[0]:g}, {edges[-1]:g}]; create the clouds on the mass and spin ranges of the population")
+    pop.check_grid(clouds)
 
     grid = clouds.valid.shape
 

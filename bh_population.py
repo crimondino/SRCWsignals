@@ -57,7 +57,7 @@ class DiskBHPopulation:
 
     def __init__(self,
                  n_total=1e8 * 0.85,
-                 m_min=3.0, m_max=30.0, mass_index=2.35,
+                 m_min=5.0, m_max=20.0, mass_index=2.35,
                  chi_min=0.0, chi_max=1.0,
                  age_min=0.0, age_max=10.0 * Gyr_s,
                  r_d_kpc=R_D_KPC_DEFAULT,
@@ -77,8 +77,6 @@ class DiskBHPopulation:
         if sigmav_kms <= 0:
             raise ValueError(f"sigmav_kms must be positive, got {sigmav_kms}")
 
-        self._params = dict(n_total=n_total, m_min=m_min, m_max=m_max, mass_index=mass_index, chi_min=chi_min,
-                            chi_max=chi_max, age_min=age_min, age_max=age_max, r_d_kpc=r_d_kpc, sigmav_kms=sigmav_kms)
         self._n_total = n_total
         self._m_min, self._m_max, self._mass_index = m_min, m_max, mass_index
         self._chi_min, self._chi_max = chi_min, chi_max
@@ -116,23 +114,6 @@ class DiskBHPopulation:
     age_max    = _readonly("age_max")
     r_d_kpc    = _readonly("r_d_kpc")
     sigmav_kms = _readonly("sigmav_kms")
-
-    def restricted(self, m_min=None, m_max=None, chi_min=None, chi_max=None, age_min=None, age_max=None):
-        """
-        New population with the mass, spin and/or age range restricted to a sub-range (the bounds that are
-        not given are kept). The normalizations of the mass, spin and age pdfs are recomputed for the new
-        ranges, while the number of BHs n_total and the spatial and velocity distributions are unchanged:
-        the same BHs are now distributed over the restricted ranges. The new ranges must lie inside the
-        current ones.
-        """
-        new = {k: v for k, v in dict(m_min=m_min, m_max=m_max, chi_min=chi_min, chi_max=chi_max,
-                                     age_min=age_min, age_max=age_max).items() if v is not None}
-        for key, value in new.items():
-            lo, hi = self._params[key[:-4] + "_min"], self._params[key[:-4] + "_max"]
-            tol = 1e-12 * max(abs(lo), abs(hi))
-            if not lo - tol <= value <= hi + tol:
-                raise ValueError(f"{key} = {value:g} is outside the current range [{lo:g}, {hi:g}]")
-        return DiskBHPopulation(**{**self._params, **new})
 
     # ------------------------------------------------------------------
     # Distributions
@@ -226,6 +207,45 @@ class DiskBHPopulation:
         inv_sigma = 1.0 / self._sigmav_kms
         return 0.5 * self._vel_norm * (np.exp(-0.5 * ((v_los - mu) * inv_sigma)**2)
                                        + np.exp(-0.5 * ((v_los + mu) * inv_sigma)**2))
+
+    def check_grid(self, clouds):
+        """Raises a ValueError unless the cell edges of the clouds (a SuperRadCloudPop) cover exactly the mass and
+        spin ranges of the population."""
+        for name, (lo, hi), edges in (("mass", (self._m_min, self._m_max), clouds.M_edges),
+                                      ("spin", (self._chi_min, self._chi_max), clouds.chi_edges)):
+            if not (np.isclose(lo, edges[0], rtol=1e-9, atol=1e-12) and np.isclose(hi, edges[-1], rtol=1e-9, atol=1e-12)):
+                raise ValueError(f"the {name} range of the population [{lo:g}, {hi:g}] does not match the grid of the clouds "
+                                 f"[{edges[0]:g}, {edges[-1]:g}]; create the clouds on the mass and spin ranges of the population")
+
+    def mass_spin_average(self, G, clouds):
+        """
+        Integral of G(M, chi) over the mass and spin distributions of the population, restricted to the (M, chi)
+        pairs that are valid in `clouds` (a populated SuperRadCloudPop, i.e. the pairs that superradiate):
+
+            int dchi dM  G(M, chi)  f_M(M)  f_chi(chi),    over the valid pairs only,
+
+        G : callable G(M, chi), called once on the cell midpoints M with shape (n_M, 1) and chi with shape (1, n_chi)
+            (it must broadcast to (n_M, n_chi)), or an array with the shape (n_M, n_chi) of the grid of the clouds.
+        """
+        self.check_grid(clouds)
+        valid = clouds.valid
+        values = G(clouds.M_mid[:, None], clouds.chi_mid[None, :]) if callable(G) else G
+        values = np.broadcast_to(np.asarray(values, dtype=float), valid.shape)
+        weights = ((self.mass_pdf(clouds.M_mid) * clouds.dM)[:, None]
+                   * (self.spin_pdf(clouds.chi_mid) * clouds.dchi)[None, :])
+        return float(np.sum(np.where(valid, values * weights, 0.0)))
+
+    def __reduce__(self):
+        """Pickling (e.g. to send the population to the processes of a parallel calculation): the population is
+        recreated from its parameters, since the interpolation of the spatial integral cannot be pickled."""
+        return (type(self), (self._n_total, self._m_min, self._m_max, self._mass_index, self._chi_min, self._chi_max,
+                             self._age_min, self._age_max, self._r_d_kpc, self._sigmav_kms))
+
+    @property
+    def spatial_distance_range_kpc(self):
+        """(d_min, d_max) [kpc]: the range of distances covered by the table of the spatial integral; there is no
+        contribution to the spatial integrals from outside of it."""
+        return self._d_tilde_lo * self._r_d_kpc, self._d_tilde_hi * self._r_d_kpc
 
     def spatial_integral_no_spread(self, d_min_kpc, d_max_kpc):
         """
