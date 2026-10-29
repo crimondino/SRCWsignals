@@ -238,8 +238,14 @@ class DiskBHPopulation:
     def __reduce__(self):
         """Pickling (e.g. to send the population to the processes of a parallel calculation): the population is
         recreated from its parameters, since the interpolation of the spatial integral cannot be pickled."""
-        return (type(self), (self._n_total, self._m_min, self._m_max, self._mass_index, self._chi_min, self._chi_max,
-                             self._age_min, self._age_max, self._r_d_kpc, self._sigmav_kms))
+        return (type(self), tuple(self.parameters.values()))
+
+    @property
+    def parameters(self):
+        """The parameters of the population (the arguments of the constructor, in order) as a dictionary."""
+        return dict(n_total=self._n_total, m_min=self._m_min, m_max=self._m_max, mass_index=self._mass_index,
+                    chi_min=self._chi_min, chi_max=self._chi_max, age_min=self._age_min, age_max=self._age_max,
+                    r_d_kpc=self._r_d_kpc, sigmav_kms=self._sigmav_kms)
 
     @property
     def spatial_distance_range_kpc(self):

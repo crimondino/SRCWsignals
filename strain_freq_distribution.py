@@ -186,6 +186,26 @@ def strain_freq_distribution_scan(pop, m, spin, mu_values, M_edges, chi_edges, h
         return list(pool.map(_mass_worker, jobs))
 
 
+# %% Save and load
+def save_distribution(path, dn_dlogh_dnu, freq, pop, m, spin, mu_eV, M_edges, chi_edges, h, fgw_dot_max=None):
+    """
+    Save a 2D distribution (the output of strain_freq_distribution) in the .npz file `path`, together with everything that
+    defines it: the boson mass mu_eV [eV], spin and level m, the edges of the (M, chi) cells, the strains h, fgw_dot_max (NaN
+    for None) and the parameters of the population `pop` (as pop_<name>).
+    """
+    np.savez(path, dn_dlogh_dnu=dn_dlogh_dnu, freq=freq, h=h, mu_eV=mu_eV, spin=spin, m=m, M_edges=M_edges, chi_edges=chi_edges,
+             fgw_dot_max=np.nan if fgw_dot_max is None else fgw_dot_max, **{f"pop_{k}": v for k, v in pop.parameters.items()})
+
+
+def load_distribution(path):
+    """The dictionary of the arrays saved by save_distribution (scalars as numbers, fgw_dot_max None if it was not set)."""
+    with np.load(path) as f:
+        out = {k: (f[k].item() if f[k].ndim == 0 else f[k]) for k in f.files}
+    if np.isnan(out["fgw_dot_max"]):
+        out["fgw_dot_max"] = None
+    return out
+
+
 # %% Example
 if __name__ == "__main__":
     from bh_population import DiskBHPopulation
