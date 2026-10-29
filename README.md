@@ -1,0 +1,85 @@
+# SRCWsignals
+
+Continuous gravitational-wave (CW) signals from boson clouds around the Galactic population of stellar-mass black holes (BHs).
+Ultralight bosons (scalar or vector) grow a cloud around a spinning BH by superradiance, and the cloud radiates monochromatic GWs.
+This code computes the **ensemble of such signals** expected from the Milky Way disk, as a function of the boson mass:
+
+- the **strain distribution** `dn/dlog h`: the number of signals per logarithmic strain interval and the cumulative number above a strain `h`;
+- the **strain–frequency distribution** `dn/(dlog h dν)`, including the frequency spread from the BH velocities and the gravitational shift of the signal frequency.
+
+The physical model, the equations and the results are described in the accompanying paper; this file only explains how the code is organised and used.
+
+## Requirements
+
+- Python 3 with `numpy`, `scipy` and `matplotlib`
+- [`superrad`](https://pypi.org/project/superrad/) for the cloud and waveform model
+- a LaTeX installation, only for the plots (the style in `plot_settings.py` in the repository root uses it)
+
+There is nothing to install: the modules in this folder import each other, so run Python from this folder or add it to `sys.path`.
+
+## Quick start
+
+```python
+import numpy as np
+from bh_population import DiskBHPopulation
+from superrad_cloud_pop import SuperRadCloudPop
+from strain_distribution import strain_distribution
+from strain_freq_distribution import strain_freq_distribution
+
+pop = DiskBHPopulation()                                  # fiducial disk population
+M_edges = np.geomspace(pop.m_min, pop.m_max, 31)          # grid of cells in BH mass and spin that covers the population
+chi_edges = np.linspace(pop.chi_min, pop.chi_max, 17)
+
+# clouds of a vector boson of mass 8e-13 eV in the m = 1 level: runs SuperRad on the grid
+clouds = SuperRadCloudPop(m=1, mu_eV=8e-13, spin=1, M_edges=M_edges, chi_edges=chi_edges).populate()
+
+h = np.logspace(-26, -23, 20)                             # strains
+dn_dlogh, nu0 = strain_distribution(pop, clouds, h, fgw_dot_max=2e-12)             # 1D distribution, bare frequency nu0 [Hz]
+dn_dlogh_dnu, freq = strain_freq_distribution(pop, clouds, h, fgw_dot_max=2e-12)   # 2D distribution [1/Hz], frequency grid [Hz]
+```
+
+`strain_distribution(..., cumulative="both")` also returns the cumulative number of signals above each `h`.
+`fgw_dot_max` is the maximum frequency drift of the search; leave it out for no cut.
+The three notebooks listed below show complete examples with plots.
+
+## Layout
+
+| File | Content |
+|---|---|
+| `bh_population.py` | `DiskBHPopulation`: number, mass, spin and age distributions, spatial density and velocity field of the disk BHs, and the observer. |
+| `superrad_cloud_pop.py` | `SuperRadCloudPop`: the SuperRad quantities of the cloud (strain, GW and growth times, frequencies, ...) on a grid of BH masses and spins, for one boson (mass, spin, level `m = 1, 2`). |
+| `compute_superrad.py` | The SuperRad calls behind `SuperRadCloudPop`, and the growth time of the next level, which limits the signals of the level below. |
+| `compute_distance_limits.py` | The range of distances from which a signal is observable, from the age of the BHs, the cloud and GW times and the frequency drift. |
+| `strain_distribution.py` | `strain_distribution`: the 1D strain distribution, optionally with a non-gravitational coupling. |
+| `strain_freq_distribution.py` | `strain_freq_distribution`: the 2D distribution; `strain_freq_distribution_scan` runs a series of boson masses in parallel; `save_distribution` / `load_distribution` write and read the results (`.npz`). |
+| `t_lambda_vector.py` | Maximum cloud lifetime allowed by the kinetic-mixing coupling of a vector boson (used by `strain_distribution` through `coupling=`). |
+| `precompute_disk_spatial_integral.py` | Writes the table of the spatial integral that `DiskBHPopulation` reads; only needed to regenerate `data/disk_spatial_integral_collapsed.npz`. |
+| `superrad_units.py` | Makes the unit constants of SuperRad consistent (see below); imported by `compute_superrad.py`. |
+| `constants.py` | Physical constants and the observer (position, velocity, Galactic escape velocity). |
+| `main.py` | A short tour of the population class. |
+
+Notebooks: `example_strain_distribution.ipynb` (1D distributions), `example_finite_coupling.ipynb` (vector bosons with kinetic mixing) and
+`example_strain_freq_distribution.ipynb` (2D distributions).
+
+`data/` holds the pre-computed spatial integral, the growth-time tables of the `m = 2` and `m = 3` levels (computed with SuperRad over a grid of
+`α` and BH spin) and, as examples, a few saved 2D distributions.
+
+## Conventions
+
+- Units: BH masses in solar masses, distances in kpc, times in seconds, frequencies in Hz, boson masses in eV, velocities in km/s.
+- `DiskBHPopulation` and `SuperRadCloudPop` are immutable: parameters are fixed at construction. The cloud population is created empty and
+  `populate()` runs SuperRad once, which is the slow step; the distributions are fast to evaluate afterwards.
+- The grid of the clouds must cover exactly the mass and spin ranges of the population (checked by the distribution functions).
+- For scalar bosons only the distribution without a non-gravitational coupling is available: the self-interaction coupling of scalars is not
+  implemented (`strain_distribution` raises `NotImplementedError`). The 2D distribution is computed without a non-gravitational coupling for both spins.
+
+## SuperRad unit constants
+
+The constants `tunit` and `muunit` in `superrad/units.py` are slightly inconsistent with each other (0.1% and 0.03% from their exact values), which shifts the
+frequencies by 0.13% and the coupling `α` by 0.03%. `superrad_units.py` replaces them by consistent values (`G M☉/c³` and `eV/ħ`) when
+`compute_superrad.py` is imported; SuperRad itself is not modified. The growth-time tables in `data/` were computed with this correction.
+Code that bypasses `compute_superrad.py` and calls SuperRad directly should `import superrad_units` first.
+
+## Citation
+
+If you use this code, please cite the accompanying paper (reference to be added).
