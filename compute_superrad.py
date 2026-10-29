@@ -35,6 +35,7 @@ if str(_HERE) not in sys.path:
 import numpy as np
 from scipy.interpolate import RegularGridInterpolator
 
+import superrad_units                          # noqa: F401  (makes SuperRad's unit constants consistent, on import)
 from bh_population import R_D_KPC_DEFAULT
 
 _M_NEXT_GROWTH_DIR = _HERE / "data"

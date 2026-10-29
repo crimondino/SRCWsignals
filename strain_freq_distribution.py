@@ -21,7 +21,7 @@ if str(_HERE) not in sys.path:
 
 import numpy as np
 
-from constants import c_kms, freq_unit_conversion, hbar_eV_s, r_obs_kpc, v_phi_obs_kms
+from constants import c_kms, hbar_eV_s, r_obs_kpc, v_phi_obs_kms
 
 N_FREQ = 50     # number of frequencies of the grid
 N_D = 16        # Gauss-Legendre nodes of the integral over the distance, per piece of a distance interval
@@ -48,7 +48,7 @@ def frequency_range(pop, clouds, lim):
     d_a, d_b = _clipped_distances(pop, lim)
     support = (d_b > d_a) & clouds.valid[:, :, None, None]
     if not support.any():
-        nu0 = freq_unit_conversion * clouds.mu_eV / (np.pi * hbar_eV_s)
+        nu0 = clouds.mu_eV / (np.pi * hbar_eV_s)
         return nu0 * (1.0 - doppler_frac), nu0 * (1.0 + doppler_frac)
 
     f_static, f_dyn0, d_h = clouds.fgw_static[:, :, None, None], clouds.fgw_dyn0[:, :, None, None], lim["d_h"][..., None]
