@@ -122,6 +122,16 @@ class DiskBHPopulation:
         """Normalized pdf of the BH spin (the marginal of the joint pdf if the mass and spin are correlated)."""
         return self._mass_spin.spin_pdf(chi)
 
+    @property
+    def mean_mass(self):
+        """Mean BH mass of the population [Msun], over the whole mass range (no validity cut)."""
+        return self._mass_spin.mean_mass
+
+    @property
+    def mean_spin(self):
+        """Mean BH spin of the population, over the whole spin range (no validity cut)."""
+        return self._mass_spin.mean_spin
+
     def mass_spin_pdf(self, M, chi):
         """Normalized joint pdf of the BH mass and spin [Msun^-1] (M and chi broadcast against each other): the product of
         mass_pdf and spin_pdf if the mass and spin are independent."""

@@ -38,6 +38,13 @@ class PowerLawMass:
         M = np.asarray(M, dtype=float)
         return np.where((M >= self.m_min) & (M <= self.m_max), self._norm * M**-self.index, 0.0)
 
+    @property
+    def mean_mass(self):
+        """Mean BH mass [Msun]."""
+        k = 2.0 - self.index
+        integral = np.log(self.m_max / self.m_min) if k == 0 else (self.m_max**k - self.m_min**k) / k
+        return self._norm * integral
+
     def describe(self):
         return f"dN/dM ∝ M^-{self.index} on [{self.m_min}, {self.m_max}] Msun"
 
@@ -63,6 +70,11 @@ class FlatSpin:
         chi = np.asarray(chi, dtype=float)
         return np.where((chi >= self.chi_min) & (chi <= self.chi_max), self._norm, 0.0)
 
+    @property
+    def mean_spin(self):
+        """Mean BH spin."""
+        return 0.5 * (self.chi_min + self.chi_max)
+
     def describe(self):
         return f"flat on [{self.chi_min}, {self.chi_max}]"
 
@@ -74,6 +86,18 @@ class MassSpinDistribution:
     the joint pdf (M and chi broadcast against each other), mass_pdf(M) and spin_pdf(chi), its marginals, and describe(), the
     list of (name, text) pairs that describe the distribution.
     """
+
+    @property
+    def mean_mass(self):
+        """Mean BH mass [Msun], integrated numerically from mass_pdf (a subclass can provide the exact value)."""
+        M = np.geomspace(*self.m_range, 20001)
+        return float(np.trapezoid(M * self.mass_pdf(M), M))
+
+    @property
+    def mean_spin(self):
+        """Mean BH spin, integrated numerically from spin_pdf (a subclass can provide the exact value)."""
+        chi = np.linspace(*self.chi_range, 20001)
+        return float(np.trapezoid(chi * self.spin_pdf(chi), chi))
 
     def cell_weights(self, M_mid, dM, chi_mid, dchi):
         """Weights of the cells with midpoints M_mid, chi_mid and widths dM, dchi (1D arrays) in the integrals over the mass
@@ -96,6 +120,14 @@ class Independent(MassSpinDistribution):
 
     def pdf(self, M, chi):
         return self._mass.pdf(M) * self._spin.pdf(chi)
+
+    @property
+    def mean_mass(self):
+        return self._mass.mean_mass
+
+    @property
+    def mean_spin(self):
+        return self._spin.mean_spin
 
     def cell_weights(self, M_mid, dM, chi_mid, dchi):
         return (self._mass.pdf(M_mid) * dM)[:, None] * (self._spin.pdf(chi_mid) * dchi)[None, :]
