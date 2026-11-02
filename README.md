@@ -46,7 +46,8 @@ The three notebooks listed below show complete examples with plots.
 
 | File | Content |
 |---|---|
-| `bh_population.py` | `DiskBHPopulation`: number, mass, spin and age distributions, spatial density and velocity field of the disk BHs, and the observer. The mass and spin distributions follow the population type `bh_type` (`BH_POPULATION_TYPES`). |
+| `bh_population.py` | `DiskBHPopulation`: number, mass, spin and age distributions, spatial density and velocity field of the disk BHs, and the observer. The mass and spin distributions follow the population type `bh_type` (`BH_POPULATION_TYPES`, see `mass_spin_distributions.py`). |
+| `mass_spin_distributions.py` | The mass and spin distributions of the BHs (independent or joint) and the registry of population types, `BH_POPULATION_TYPES`. |
 | `superrad_cloud_pop.py` | `SuperRadCloudPop`: the SuperRad quantities of the cloud (strain, GW and growth times, frequencies, ...) on a grid of BH masses and spins, for one boson (mass, spin, level `m = 1, 2`). |
 | `compute_superrad.py` | The SuperRad calls behind `SuperRadCloudPop`, and the growth time of the next level, which limits the signals of the level below. |
 | `compute_distance_limits.py` | The range of distances from which a signal is observable, from the age of the BHs, the cloud and GW times and the frequency drift. |
@@ -55,6 +56,7 @@ The three notebooks listed below show complete examples with plots.
 | `t_lambda_vector.py` | Maximum cloud lifetime allowed by the kinetic-mixing coupling of a vector boson (used by `strain_distribution` through `coupling=`). |
 | `precompute_disk_spatial_integral.py` | Writes the table of the spatial integral that `DiskBHPopulation` reads; only needed to regenerate `data/disk_spatial_integral_collapsed.npz`. |
 | `superrad_units.py` | Makes the unit constants of SuperRad consistent (see below); imported by `compute_superrad.py`. |
+| `legacy_galactocentric.py` | The line-of-sight velocity functions in Galactocentric coordinates, kept as a reference (the calculations use observer-centred coordinates). |
 | `constants.py` | Physical constants and the observer (position, velocity, Galactic escape velocity). |
 | `main.py` | A short tour of the population class. |
 
@@ -67,7 +69,7 @@ Notebooks: `example_strain_distribution.ipynb` (1D distributions), `example_fini
 ## Population types
 
 `DiskBHPopulation(bh_type=...)` selects the mass and spin distributions of the BHs; the age, spatial and velocity distributions are the same for all the types.
-Every type has a power-law mass distribution (`mass_index=2.35` by default) and a flat spin distribution on the following ranges.
+Every type has a power-law mass distribution (Salpeter, `dN/dM ∝ M^-2.35`) and a flat spin distribution on the following ranges.
 
 | `bh_type` | mass range [M☉] | spin range |
 |---|---|---|

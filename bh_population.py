@@ -21,6 +21,7 @@ import numpy as np
 from scipy.interpolate import CubicHermiteSpline, CubicSpline
 
 from constants import Gyr_s, r_obs_kpc, v_phi_obs_kms, v_escape_MW_kms
+from mass_spin_distributions import BH_POPULATION_TYPES
 
 R_D_KPC_DEFAULT = 2.15          # default disk scale length [kpc]
 _SPATIAL_TABLE = Path(__file__).resolve().parent / "data" / "disk_spatial_integral_collapsed.npz"
@@ -35,24 +36,9 @@ def _spatial_integral_table():
     return t["d_tilde"], t["r_obs_tilde"], t["H"], t["g"]
 
 
-# Types of BH population: the mass range [Msun] and spin range, and the kind of the mass and spin pdfs (the
-# implementation of kind <k> is the method _mass_pdf_<k> or _spin_pdf_<k> of DiskBHPopulation, with the normalization
-# _mass_norm_<k> or _spin_norm_<k>). The mass and spin are independent unless the type has a "mass_spin_pdf" kind <k>: then
-# the joint pdf is the method _mass_spin_pdf_<k>, with the normalization _mass_spin_norm_<k>, and the mass and spin pdfs
-# are its marginals. A type that is None is not implemented yet.
-BH_POPULATION_TYPES = {
-    "reference":              dict(m_range=(5.0, 20.0), chi_range=(0.0, 1.0), mass_pdf="power_law", spin_pdf="flat"),
-    "medium spin":            dict(m_range=(5.0, 20.0), chi_range=(0.0, 0.5), mass_pdf="power_law", spin_pdf="flat"),
-    "low spin":               dict(m_range=(5.0, 20.0), chi_range=(0.0, 0.3), mass_pdf="power_law", spin_pdf="flat"),
-    "high mass":              dict(m_range=(5.0, 30.0), chi_range=(0.0, 1.0), mass_pdf="power_law", spin_pdf="flat"),
-    "high mass, medium spin": dict(m_range=(5.0, 30.0), chi_range=(0.0, 0.5), mass_pdf="power_law", spin_pdf="flat"),
-    "GWTC-5.0":               None,
-}
-
-
-def _readonly(name):
-    """Read-only public access to the private attribute _<name>."""
-    return property(lambda self: getattr(self, "_" + name))
+def _parameter(name):
+    """Read-only public access to the parameter <name> of the population."""
+    return property(lambda self: self._args[name])
 
 
 class DiskBHPopulation:
@@ -66,7 +52,6 @@ class DiskBHPopulation:
                      'high mass', 'high mass, medium spin' or 'GWTC-5.0' (not implemented yet). It sets the BH mass
                      and spin ranges and the mass and spin pdfs, with their normalizations
     n_total        : number of BHs in the disk (default: 1e8 BHs in the Galaxy x 0.85 in the disk)
-    mass_index     : dN/dM ∝ M^-mass_index  (2.35 is Salpeter) for the types with a power-law mass pdf
     age_min, age_max : flat age distribution range [s]
     r_d_kpc        : exponential disk scale length [kpc]
     sigmav_kms     : isotropic Gaussian velocity dispersion of the BHs [km/s]
@@ -75,14 +60,12 @@ class DiskBHPopulation:
     def __init__(self,
                  bh_type="reference",
                  n_total=1e8 * 0.85,
-                 mass_index=2.35,
                  age_min=0.0, age_max=10.0 * Gyr_s,
                  r_d_kpc=R_D_KPC_DEFAULT,
                  sigmav_kms=float(np.sqrt(np.pi / 8.0) * 50.0)):
         if bh_type not in BH_POPULATION_TYPES:
             raise ValueError(f"bh_type must be one of {list(BH_POPULATION_TYPES)}, got {bh_type!r}")
-        spec = BH_POPULATION_TYPES[bh_type]
-        if spec is None:
+        if BH_POPULATION_TYPES[bh_type] is None:
             raise NotImplementedError(f"the {bh_type!r} population is not implemented yet")
         if n_total <= 0:
             raise ValueError(f"n_total must be positive, got {n_total}")
@@ -93,23 +76,12 @@ class DiskBHPopulation:
         if sigmav_kms <= 0:
             raise ValueError(f"sigmav_kms must be positive, got {sigmav_kms}")
 
-        self._bh_type = bh_type
-        self._mass_kind, self._spin_kind = spec["mass_pdf"], spec["spin_pdf"]
-        self._n_total = n_total
-        self._m_min, self._m_max = spec["m_range"]
-        self._chi_min, self._chi_max = spec["chi_range"]
-        self._mass_index = mass_index
-        self._age_min, self._age_max = age_min, age_max
-        self._r_d_kpc = r_d_kpc
-        self._sigmav_kms = sigmav_kms
+        # the arguments of the constructor, in order: the only source of the parameters, of the pickling and of parameters
+        self._args = dict(bh_type=bh_type, n_total=n_total, age_min=age_min, age_max=age_max, r_d_kpc=r_d_kpc,
+                          sigmav_kms=sigmav_kms)
 
-        # pdf normalizations, computed once
-        self._joint_kind = spec.get("mass_spin_pdf")
-        if self._joint_kind is None:
-            self._mass_norm = getattr(self, "_mass_norm_" + self._mass_kind)()
-            self._spin_norm = getattr(self, "_spin_norm_" + self._spin_kind)()
-        else:
-            self._mass_spin_norm = getattr(self, "_mass_spin_norm_" + self._joint_kind)()
+        # mass and spin distribution (normalized when it is created) and the normalizations of the other pdfs
+        self._mass_spin = BH_POPULATION_TYPES[bh_type]()
         self._age_norm  = 1.0 / (age_max - age_min)
         self._disk_norm = 1.0 / (2.0 * np.pi * r_d_kpc**2)
         self._vel_norm  = 1.0 / (np.sqrt(2.0 * np.pi) * sigmav_kms)
@@ -126,77 +98,52 @@ class DiskBHPopulation:
                                             CubicSpline(r_tab, g_tab, axis=0)(r_obs_tilde))
         self._d_tilde_lo, self._d_tilde_hi = float(d_tab[0]), float(d_tab[-1])
 
-    bh_type    = _readonly("bh_type")
-    n_total    = _readonly("n_total")
-    m_min      = _readonly("m_min")
-    m_max      = _readonly("m_max")
-    mass_index = _readonly("mass_index")
-    chi_min    = _readonly("chi_min")
-    chi_max    = _readonly("chi_max")
-    age_min    = _readonly("age_min")
-    age_max    = _readonly("age_max")
-    r_d_kpc    = _readonly("r_d_kpc")
-    sigmav_kms = _readonly("sigmav_kms")
+    bh_type    = _parameter("bh_type")
+    n_total    = _parameter("n_total")
+    age_min    = _parameter("age_min")
+    age_max    = _parameter("age_max")
+    r_d_kpc    = _parameter("r_d_kpc")
+    sigmav_kms = _parameter("sigmav_kms")
+
+    # the mass and spin ranges of the type of the population
+    m_min   = property(lambda self: self._mass_spin.m_range[0])
+    m_max   = property(lambda self: self._mass_spin.m_range[1])
+    chi_min = property(lambda self: self._mass_spin.chi_range[0])
+    chi_max = property(lambda self: self._mass_spin.chi_range[1])
 
     # ------------------------------------------------------------------
     # Distributions
     # ------------------------------------------------------------------
     def mass_pdf(self, M):
-        """Normalized pdf of the BH mass [Msun^-1] (the kind of the pdf depends on the type of the population)."""
-        return getattr(self, "_mass_pdf_" + self._mass_kind)(np.asarray(M, dtype=float))
+        """Normalized pdf of the BH mass [Msun^-1] (the marginal of the joint pdf if the mass and spin are correlated)."""
+        return self._mass_spin.mass_pdf(M)
 
     def spin_pdf(self, chi):
-        """Normalized pdf of the BH spin (the kind of the pdf depends on the type of the population)."""
-        return getattr(self, "_spin_pdf_" + self._spin_kind)(np.asarray(chi, dtype=float))
+        """Normalized pdf of the BH spin (the marginal of the joint pdf if the mass and spin are correlated)."""
+        return self._mass_spin.spin_pdf(chi)
 
     def mass_spin_pdf(self, M, chi):
         """Normalized joint pdf of the BH mass and spin [Msun^-1] (M and chi broadcast against each other): the product of
-        mass_pdf and spin_pdf, or the joint pdf of the type if the mass and spin are correlated."""
-        M, chi = np.asarray(M, dtype=float), np.asarray(chi, dtype=float)
-        if self._joint_kind is None:
-            return self.mass_pdf(M) * self.spin_pdf(chi)
-        return getattr(self, "_mass_spin_pdf_" + self._joint_kind)(M, chi)
+        mass_pdf and spin_pdf if the mass and spin are independent."""
+        return self._mass_spin.pdf(M, chi)
 
     def mass_spin_weights(self, clouds):
         """
         Weights of the (M, chi) cells of `clouds` (a SuperRadCloudPop) in the integrals over the mass and spin of the BHs,
-        shape (n_M, n_chi): the mass and spin pdf at the cell midpoint times the cell area dM dchi,
-
-            f_M(M_mid) dM  f_chi(chi_mid) dchi    if the mass and spin are independent,
-            f(M_mid, chi_mid) dM dchi             for a joint pdf f(M, chi).
-
-        The age pdf is not included. The weights of all the cells add up to 1, up to the error of the midpoint rule.
+        shape (n_M, n_chi).
         """
         self.check_grid(clouds)
-        if self._joint_kind is None:
-            return ((self.mass_pdf(clouds.M_mid) * clouds.dM)[:, None]
-                    * (self.spin_pdf(clouds.chi_mid) * clouds.dchi)[None, :])
-        return self.mass_spin_pdf(clouds.M_mid[:, None], clouds.chi_mid[None, :]) * clouds.dM[:, None] * clouds.dchi[None, :]
-
-    def _mass_norm_power_law(self):
-        if self._mass_index == 1:
-            raise ValueError("mass_index = 1 is not supported (the mass pdf normalization diverges)")
-        k = self._mass_index - 1.0
-        return k / (self._m_min**-k - self._m_max**-k)
-
-    def _spin_norm_flat(self):
-        return 1.0 / (self._chi_max - self._chi_min)
-
-    def _mass_pdf_power_law(self, M):
-        return np.where((M >= self._m_min) & (M <= self._m_max), self._mass_norm * M**-self._mass_index, 0.0)
-
-    def _spin_pdf_flat(self, chi):
-        return np.where((chi >= self._chi_min) & (chi <= self._chi_max), self._spin_norm, 0.0)
+        return self._mass_spin.cell_weights(clouds.M_mid, clouds.dM, clouds.chi_mid, clouds.dchi)
 
     def age_pdf(self, age):
         """Normalized flat pdf of the BH age [s^-1] (constant formation rate)."""
         age = np.asarray(age, dtype=float)
-        return np.where((age >= self._age_min) & (age <= self._age_max), self._age_norm, 0.0)
+        return np.where((age >= self.age_min) & (age <= self.age_max), self._age_norm, 0.0)
 
     def surface_density(self, rho_kpc):
         """Normalized exponential-disk surface density [kpc^-2]; integrates to 1 over the plane."""
         rho = np.asarray(rho_kpc, dtype=float)
-        return self._disk_norm * np.exp(-rho / self._r_d_kpc)
+        return self._disk_norm * np.exp(-rho / self.r_d_kpc)
 
     @staticmethod
     def rotation_velocity(rho_kpc):
@@ -229,7 +176,7 @@ class DiskBHPopulation:
         v_los = np.asarray(v_los_kms, dtype=float)
         dv = v_los - self.los_velocity(rho_kpc, alpha)
         bound = np.abs(v_los - v_phi_obs_kms * np.sin(alpha)) < v_escape_MW_kms
-        return np.where(bound, self._vel_norm * np.exp(-0.5 * (dv / self._sigmav_kms)**2), 0.0)
+        return np.where(bound, self._vel_norm * np.exp(-0.5 * (dv / self.sigmav_kms)**2), 0.0)
 
     def los_velocity_pdf_sym(self, v_los_kms, rho_kpc, alpha):
         """
@@ -239,40 +186,11 @@ class DiskBHPopulation:
         v_los = np.asarray(v_los_kms, dtype=float)
         return 0.5 * (self.los_velocity_pdf(v_los, rho_kpc, alpha) + self.los_velocity_pdf(-v_los, rho_kpc, alpha))
 
-    def los_velocity_galactocentric(self, rho_kpc, phi, d_kpc=None):
-        """
-        Mean line-of-sight velocity of the disk BHs relative to the observer [km/s], at Galactocentric radius rho [kpc]
-        and Galactocentric azimuthal angle phi (d_kpc, the distance to the observer, is computed if not given).
-        """
-        rho = np.asarray(rho_kpc, dtype=float)
-        phi = np.asarray(phi, dtype=float)
-        if d_kpc is None:
-            d_kpc = np.sqrt(np.maximum(rho**2 + r_obs_kpc**2 - 2.0 * rho * r_obs_kpc * np.cos(phi), 1e-30))
-        return (v_phi_obs_kms * rho - self.rotation_velocity(rho) * r_obs_kpc) * np.sin(phi) / d_kpc
-
-    def los_velocity_pdf_galactocentric(self, v_los_kms, rho_kpc, phi, d_kpc=None):
-        """
-        Normalized pdf of the line-of-sight velocity distribution [(km/s)^-1] (Galactocentric angle phi).
-        """
-        v_los = np.asarray(v_los_kms, dtype=float)
-        dv = v_los - self.los_velocity_galactocentric(rho_kpc, phi, d_kpc)
-        return self._vel_norm * np.exp(-0.5 * (dv / self._sigmav_kms)**2)
-
-    def los_velocity_pdf_sym_galactocentric(self, v_los_kms, rho_kpc, phi, d_kpc=None):
-        """
-        Symmetrized line-of-sight velocity pdf [(km/s)^-1] (Galactocentric angle phi).
-        """
-        v_los = np.asarray(v_los_kms, dtype=float)
-        mu = self.los_velocity_galactocentric(rho_kpc, phi, d_kpc)
-        inv_sigma = 1.0 / self._sigmav_kms
-        return 0.5 * self._vel_norm * (np.exp(-0.5 * ((v_los - mu) * inv_sigma)**2)
-                                       + np.exp(-0.5 * ((v_los + mu) * inv_sigma)**2))
-
     def check_grid(self, clouds):
         """Raises a ValueError unless the cell edges of the clouds (a SuperRadCloudPop) cover exactly the mass and
         spin ranges of the population."""
-        for name, (lo, hi), edges in (("mass", (self._m_min, self._m_max), clouds.M_edges),
-                                      ("spin", (self._chi_min, self._chi_max), clouds.chi_edges)):
+        for name, (lo, hi), edges in (("mass", self._mass_spin.m_range, clouds.M_edges),
+                                      ("spin", self._mass_spin.chi_range, clouds.chi_edges)):
             if not (np.isclose(lo, edges[0], rtol=1e-9, atol=1e-12) and np.isclose(hi, edges[-1], rtol=1e-9, atol=1e-12)):
                 raise ValueError(f"the {name} range of the population [{lo:g}, {hi:g}] does not match the grid of the clouds "
                                  f"[{edges[0]:g}, {edges[-1]:g}]; create the clouds on the mass and spin ranges of the population")
@@ -280,14 +198,7 @@ class DiskBHPopulation:
     def mass_spin_average(self, G, clouds):
         """
         Integral of G(M, chi) over the mass and spin distributions of the population, restricted to the (M, chi)
-        pairs that are valid in `clouds` (a populated SuperRadCloudPop, i.e. the pairs that superradiate):
-
-            int dchi dM  G(M, chi)  f(M, chi),    over the valid pairs only,
-
-        with f(M, chi) = f_M(M) f_chi(chi) if the mass and spin are independent (see mass_spin_weights).
-
-        G : callable G(M, chi), called once on the cell midpoints M with shape (n_M, 1) and chi with shape (1, n_chi)
-            (it must broadcast to (n_M, n_chi)), or an array with the shape (n_M, n_chi) of the grid of the clouds.
+        pairs that are valid in `clouds`.
         """
         self.check_grid(clouds)
         valid = clouds.valid
@@ -297,35 +208,27 @@ class DiskBHPopulation:
 
     def __reduce__(self):
         """Pickling (e.g. to send the population to the processes of a parallel calculation): the population is
-        recreated from its parameters, since the interpolation of the spatial integral cannot be pickled."""
-        return (type(self), (self._bh_type, self._n_total, self._mass_index, self._age_min, self._age_max,
-                             self._r_d_kpc, self._sigmav_kms))
+        recreated from the arguments of the constructor, since the interpolation of the spatial integral cannot be pickled."""
+        return (type(self), tuple(self._args.values()))
 
     @property
     def parameters(self):
         """The parameters of the population as a dictionary: the arguments of the constructor and the mass and spin
         ranges of its type."""
-        return dict(bh_type=self._bh_type, n_total=self._n_total, m_min=self._m_min, m_max=self._m_max, mass_index=self._mass_index,
-                    chi_min=self._chi_min, chi_max=self._chi_max, age_min=self._age_min, age_max=self._age_max,
-                    r_d_kpc=self._r_d_kpc, sigmav_kms=self._sigmav_kms)
+        return dict(self._args, m_min=self.m_min, m_max=self.m_max, chi_min=self.chi_min, chi_max=self.chi_max)
 
     @property
     def spatial_distance_range_kpc(self):
         """(d_min, d_max) [kpc]: the range of distances covered by the table of the spatial integral; there is no
         contribution to the spatial integrals from outside of it."""
-        return self._d_tilde_lo * self._r_d_kpc, self._d_tilde_hi * self._r_d_kpc
+        return self._d_tilde_lo * self.r_d_kpc, self._d_tilde_hi * self.r_d_kpc
 
     def spatial_integral_no_spread(self, d_min_kpc, d_max_kpc):
         """
         Spatial integral of the disk without velocity (frequency) spread, for sources between the
-        distances d_min and d_max [kpc] (scalars or arrays). The integrand only contains the spatial
-        density: the integral over the observer-centred polar coordinates (d/r_d, alpha) of
-        exp(-rho/r_d), with the observer at r_obs from constants.py. The mass, spin and age pdfs and
-        the normalization of the population are not included.
-        The distances are clipped to the tabulated range, i.e. there is no contribution from outside of it:
-        the result is 0 when the whole interval lies outside of the range (or is empty).
+        distances d_min and d_max [kpc] (scalars or arrays).
         """
-        a, b = np.broadcast_arrays(*(np.clip(np.asarray(d, dtype=float) / self._r_d_kpc, self._d_tilde_lo, self._d_tilde_hi)
+        a, b = np.broadcast_arrays(*(np.clip(np.asarray(d, dtype=float) / self.r_d_kpc, self._d_tilde_lo, self._d_tilde_hi)
                                      for d in (d_min_kpc, d_max_kpc)))
         nonempty = b > a
         if nonempty.all():
@@ -337,15 +240,12 @@ class DiskBHPopulation:
 
     # ------------------------------------------------------------------
     def summary(self):
-        return "\n".join([
-            f"DiskBHPopulation ({self.bh_type})",
-            f"  n_total       : {self.n_total:.3e} BHs",
-            f"  mass          : dN/dM ∝ M^-{self.mass_index} on [{self.m_min}, {self.m_max}] Msun",
-            f"  spin          : flat on [{self.chi_min}, {self.chi_max}]",
-            f"  age           : flat on [{self.age_min / Gyr_s:g}, {self.age_max / Gyr_s:g}] Gyr",
-            f"  velocity      : rotation curve, sigma_v = {self.sigmav_kms:.1f} km/s",
-            f"  spatial       : exponential disk, r_d = {self.r_d_kpc} kpc",
-        ])
+        lines = [f"DiskBHPopulation ({self.bh_type})", f"  n_total       : {self.n_total:.3e} BHs"]
+        lines += [f"  {name:<14}: {text}" for name, text in self._mass_spin.describe()]
+        lines += [f"  age           : flat on [{self.age_min / Gyr_s:g}, {self.age_max / Gyr_s:g}] Gyr",
+                  f"  velocity      : rotation curve, sigma_v = {self.sigmav_kms:.1f} km/s",
+                  f"  spatial       : exponential disk, r_d = {self.r_d_kpc} kpc"]
+        return "\n".join(lines)
 
     def __repr__(self):
         return f"DiskBHPopulation(bh_type={self.bh_type!r}, n_total={self.n_total:.3e})"
