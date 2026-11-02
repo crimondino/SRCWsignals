@@ -70,7 +70,7 @@ def strain_distribution(pop, clouds, h, coupling=None, fgw_dot_max=None, sub=Non
         several = np.ndim(coupling) == 1
         t_lambda_values = list(t_lam) if several else [t_lam]
 
-    # block of bins that contribute
+    # block of (M, chi) bins that contribute
     in_block = np.ones(grid, dtype=bool)
     if sub is not None:
         if len(sub) != 4:
@@ -90,9 +90,7 @@ def strain_distribution(pop, clouds, h, coupling=None, fgw_dot_max=None, sub=Non
     # M, chi and age pdfs inside the integral over M and chi (the age pdf is flat, so it is evaluated at the
     # midpoint of the age range; a pdf that depends on the age would have to go inside the spatial integral)
     age = 0.5 * (pop.age_min + pop.age_max)
-    weights = ((pop.mass_pdf(clouds.M_mid) * clouds.dM)[:, None]
-               * (pop.spin_pdf(clouds.chi_mid) * clouds.dchi)[None, :]
-               * pop.age_pdf(age)) * in_block
+    weights = pop.mass_spin_weights(clouds) * pop.age_pdf(age) * in_block
 
     dn_dlogh = []
     for t_lam_i in t_lambda_values:

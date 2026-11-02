@@ -26,7 +26,7 @@ from superrad_cloud_pop import SuperRadCloudPop
 from strain_distribution import strain_distribution
 from strain_freq_distribution import strain_freq_distribution
 
-pop = DiskBHPopulation()                                  # fiducial disk population
+pop = DiskBHPopulation()                                  # fiducial ('reference') disk population; see below for the other types
 M_edges = np.geomspace(pop.m_min, pop.m_max, 31)          # grid of cells in BH mass and spin that covers the population
 chi_edges = np.linspace(pop.chi_min, pop.chi_max, 17)
 
@@ -46,7 +46,7 @@ The three notebooks listed below show complete examples with plots.
 
 | File | Content |
 |---|---|
-| `bh_population.py` | `DiskBHPopulation`: number, mass, spin and age distributions, spatial density and velocity field of the disk BHs, and the observer. |
+| `bh_population.py` | `DiskBHPopulation`: number, mass, spin and age distributions, spatial density and velocity field of the disk BHs, and the observer. The mass and spin distributions follow the population type `bh_type` (`BH_POPULATION_TYPES`). |
 | `superrad_cloud_pop.py` | `SuperRadCloudPop`: the SuperRad quantities of the cloud (strain, GW and growth times, frequencies, ...) on a grid of BH masses and spins, for one boson (mass, spin, level `m = 1, 2`). |
 | `compute_superrad.py` | The SuperRad calls behind `SuperRadCloudPop`, and the growth time of the next level, which limits the signals of the level below. |
 | `compute_distance_limits.py` | The range of distances from which a signal is observable, from the age of the BHs, the cloud and GW times and the frequency drift. |
@@ -63,6 +63,22 @@ Notebooks: `example_strain_distribution.ipynb` (1D distributions), `example_fini
 
 `data/` holds the pre-computed spatial integral, the growth-time tables of the `m = 2` and `m = 3` levels (computed with SuperRad over a grid of
 `α` and BH spin) and, as examples, a few saved 2D distributions.
+
+## Population types
+
+`DiskBHPopulation(bh_type=...)` selects the mass and spin distributions of the BHs; the age, spatial and velocity distributions are the same for all the types.
+Every type has a power-law mass distribution (`mass_index=2.35` by default) and a flat spin distribution on the following ranges.
+
+| `bh_type` | mass range [M☉] | spin range |
+|---|---|---|
+| `'reference'` (default) | 5–20 | 0–1 |
+| `'medium spin'` | 5–20 | 0–0.5 |
+| `'low spin'` | 5–20 | 0–0.3 |
+| `'high mass'` | 5–30 | 0–1 |
+| `'high mass, medium spin'` | 5–30 | 0–0.5 |
+| `'GWTC-5.0'` | not implemented yet | |
+
+The grid of the clouds must cover the mass and spin ranges of the chosen type.
 
 ## Conventions
 

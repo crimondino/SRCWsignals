@@ -151,9 +151,7 @@ def strain_freq_distribution(pop, clouds, h, fgw_dot_max=None):
     # M, chi and age pdfs inside the integral over M and chi (the age pdf is flat, so it is evaluated at the
     # midpoint of the age range; a pdf that depends on the age would have to go inside the spatial integral)
     age = 0.5 * (pop.age_min + pop.age_max)
-    weights = ((pop.mass_pdf(clouds.M_mid) * clouds.dM)[:, None]
-               * (pop.spin_pdf(clouds.chi_mid) * clouds.dchi)[None, :]
-               * pop.age_pdf(age))
+    weights = pop.mass_spin_weights(clouds) * pop.age_pdf(age)
 
     dn_dlogh_dnu = pop.n_total / np.pi * np.einsum("ijh,ijhf->hf", weights[:, :, None] * d_h_tilde * tgw, S)
     return dn_dlogh_dnu, freq
