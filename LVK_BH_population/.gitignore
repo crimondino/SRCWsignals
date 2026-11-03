@@ -1,0 +1,4 @@
+# the data of the LVK release (GWTC-5.0 popsummary files) is large: keep it out of Git
+popsummary_files/
+*.h5
+*.hdf5
