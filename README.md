@@ -53,6 +53,7 @@ The three notebooks listed below show complete examples with plots.
 | `compute_distance_limits.py` | The range of distances from which a signal is observable, from the age of the BHs, the cloud and GW times and the frequency drift. |
 | `strain_distribution.py` | `strain_distribution`: the 1D strain distribution, optionally with a non-gravitational coupling. |
 | `strain_freq_distribution.py` | `strain_freq_distribution`: the 2D distribution; `strain_freq_distribution_scan` runs a series of boson masses in parallel; `save_distribution` / `load_distribution` write and read the results (`.npz`). |
+| `strain_upper_limits.py` | The strongest strain upper limit of the CW searches (files in `data/LVK_strain_UL`) in the frequency bin of a given GW frequency. |
 | `t_lambda_vector.py` | Maximum cloud lifetime allowed by the kinetic-mixing coupling of a vector boson (used by `strain_distribution` through `coupling=`). |
 | `precompute_disk_spatial_integral.py` | Writes the table of the spatial integral that `DiskBHPopulation` reads; only needed to regenerate `data/disk_spatial_integral_collapsed.npz`. |
 | `superrad_units.py` | Makes the unit constants of SuperRad consistent (see below); imported by `compute_superrad.py`. |
