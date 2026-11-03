@@ -8,6 +8,7 @@ a grid in the integrals over the mass and spin, and a description for the summar
 """
 
 from dataclasses import dataclass, field
+from pathlib import Path
 
 import numpy as np
 
@@ -79,6 +80,77 @@ class FlatSpin:
         return f"flat on [{self.chi_min}, {self.chi_max}]"
 
 
+# %% Tabulated mass and spin distributions
+class _Tabulated:
+    """Pdf given by its values `pdf` at the increasing points `x` (linear interpolation between them, zero outside), normalized to 1 on creation."""
+
+    def __init__(self, x, pdf):
+        x, pdf = np.array(x, dtype=float), np.array(pdf, dtype=float)
+        if x.ndim != 1 or x.shape != pdf.shape or x.size < 2 or np.any(np.diff(x) <= 0) or np.any(pdf < 0):
+            raise ValueError("need 1D arrays of the same length (at least 2) with increasing x and a non-negative pdf")
+        norm = np.trapezoid(pdf, x)                       # exact for the linear interpolation
+        if not norm > 0:
+            raise ValueError("the pdf is zero everywhere")
+        self._x, self._pdf = x, pdf / norm
+        self._x.setflags(write=False)
+        self._pdf.setflags(write=False)
+
+    def _pdf_at(self, x):
+        x = np.asarray(x, dtype=float)
+        return np.interp(x, self._x, self._pdf, left=0.0, right=0.0)
+
+    @property
+    def _mean(self):
+        # exact integral of x * pdf(x) for the linear interpolation: on each segment [a, b], (b - a) [(2a + b) f_a + (a + 2b) f_b] / 6
+        a, b, fa, fb = self._x[:-1], self._x[1:], self._pdf[:-1], self._pdf[1:]
+        return float(np.sum((b - a) * ((2 * a + b) * fa + (a + 2 * b) * fb)) / 6.0)
+
+
+class TabulatedMass(_Tabulated):
+    """Mass pdf tabulated at the masses `mass` [Msun], on [mass[0], mass[-1]]."""
+
+    @property
+    def m_range(self):
+        return float(self._x[0]), float(self._x[-1])
+
+    def pdf(self, M):
+        """Normalized pdf of the BH mass [Msun^-1]."""
+        return self._pdf_at(M)
+
+    @property
+    def mean_mass(self):
+        """Mean BH mass [Msun]."""
+        return self._mean
+
+    def describe(self):
+        return f"tabulated ({self._x.size} points) on [{self._x[0]:g}, {self._x[-1]:g}] Msun"
+
+
+class TabulatedSpin(_Tabulated):
+    """Spin pdf tabulated at the spins `spin`, on [spin[0], spin[-1]]."""
+
+    def __init__(self, x, pdf):
+        super().__init__(x, pdf)
+        if not (0 <= self._x[0] and self._x[-1] <= 1):
+            raise ValueError("the spins must be in [0, 1]")
+
+    @property
+    def chi_range(self):
+        return float(self._x[0]), float(self._x[-1])
+
+    def pdf(self, chi):
+        """Normalized pdf of the BH spin."""
+        return self._pdf_at(chi)
+
+    @property
+    def mean_spin(self):
+        """Mean BH spin."""
+        return self._mean
+
+    def describe(self):
+        return f"tabulated ({self._x.size} points) on [{self._x[0]:g}, {self._x[-1]:g}]"
+
+
 # %% Joint distributions of the mass and spin
 class MassSpinDistribution:
     """
@@ -139,13 +211,23 @@ class Independent(MassSpinDistribution):
 # %% Types of population
 SALPETER_INDEX = 2.35      # dN/dM ∝ M^-2.35
 
-# The distribution of each type of BH population, as a function without arguments that creates it. A type that is None is not
-# implemented yet.
+DATA_DIR = Path(__file__).resolve().parent / "data"
+
+
+def default_bbh_gwtc5():
+    """Mass and spin distributions of a single BH from the Default BBH model of GWTC-5.0 (central values at z = 0, masses cut to 5-40 Msun),
+    read from data/LVK_BH_population/gwtc5_default_bbh_mass_spin.npz, which is written by dev/LVK_BH_population/reproduce_lvk_central_values.ipynb.
+    The mass and the spin are independent in this model."""
+    with np.load(DATA_DIR / "LVK_BH_population" / "gwtc5_default_bbh_mass_spin.npz") as f:
+        return Independent(TabulatedMass(f["mass"], f["mass_pdf"]), TabulatedSpin(f["spin"], f["spin_pdf"]))
+
+
+# The distribution of each type of BH population, as a function without arguments that creates it.
 BH_POPULATION_TYPES = {
     "reference":              lambda: Independent(PowerLawMass(5.0, 20.0, SALPETER_INDEX), FlatSpin(0.0, 1.0)),
     "medium spin":            lambda: Independent(PowerLawMass(5.0, 20.0, SALPETER_INDEX), FlatSpin(0.0, 0.5)),
     "low spin":               lambda: Independent(PowerLawMass(5.0, 20.0, SALPETER_INDEX), FlatSpin(0.0, 0.3)),
     "high mass":              lambda: Independent(PowerLawMass(5.0, 30.0, SALPETER_INDEX), FlatSpin(0.0, 1.0)),
     "high mass, medium spin": lambda: Independent(PowerLawMass(5.0, 30.0, SALPETER_INDEX), FlatSpin(0.0, 0.5)),
-    "GWTC-5.0":               None,
+    "Default BBH, GWTC-5.0":  default_bbh_gwtc5,
 }

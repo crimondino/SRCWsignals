@@ -21,7 +21,7 @@ import numpy as np
 from scipy.interpolate import CubicHermiteSpline, CubicSpline
 
 from constants import Gyr_s, r_obs_kpc, v_phi_obs_kms, v_escape_MW_kms
-from mass_spin_distributions import BH_POPULATION_TYPES
+from bh_mass_spin_distributions import BH_POPULATION_TYPES
 
 R_D_KPC_DEFAULT = 2.15          # default disk scale length [kpc]
 _SPATIAL_TABLE = Path(__file__).resolve().parent / "data" / "disk_spatial_integral_collapsed.npz"
@@ -49,7 +49,7 @@ class DiskBHPopulation:
     Parameters (all optional; defaults are the fiducial disk model)
     ----------
     bh_type        : type of the population, a key of BH_POPULATION_TYPES: 'reference' (default), 'medium spin', 'low spin',
-                     'high mass', 'high mass, medium spin' or 'GWTC-5.0' (not implemented yet). It sets the BH mass
+                     'high mass', 'high mass, medium spin' or 'Default BBH, GWTC-5.0'. It sets the BH mass
                      and spin ranges and the mass and spin pdfs, with their normalizations
     n_total        : number of BHs in the disk (default: 1e8 BHs in the Galaxy x 0.85 in the disk)
     age_min, age_max : flat age distribution range [s]
@@ -65,8 +65,6 @@ class DiskBHPopulation:
                  sigmav_kms=float(np.sqrt(np.pi / 8.0) * 50.0)):
         if bh_type not in BH_POPULATION_TYPES:
             raise ValueError(f"bh_type must be one of {list(BH_POPULATION_TYPES)}, got {bh_type!r}")
-        if BH_POPULATION_TYPES[bh_type] is None:
-            raise NotImplementedError(f"the {bh_type!r} population is not implemented yet")
         if n_total <= 0:
             raise ValueError(f"n_total must be positive, got {n_total}")
         if not 0 <= age_min < age_max:
