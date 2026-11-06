@@ -79,11 +79,16 @@ The first five types have a power-law mass distribution (Salpeter, `dN/dM ∝ M^
 | `'low spin'` | 5–20 | 0–0.3 |
 | `'high mass'` | 5–30 | 0–1 |
 | `'high mass, medium spin'` | 5–30 | 0–0.5 |
-| `'Default BBH, GWTC-5.0'` | 5–40 | 0–1 |
+| `'Default BBH, GWTC-5.0'` | 3–100 | 0–1 |
+| `'Isolated Peak, GWTC-5.0'` | 3–100 | 0–1 |
 
 `'Default BBH, GWTC-5.0'` uses the mass and spin distributions of a single BH from the Default BBH model of the LVK GWTC-5.0 population analysis (central values at `z = 0`,
 independent mass and spin), tabulated in `data/LVK_BH_population/gwtc5_default_bbh_mass_spin.npz`. The notebook `LVK_BH_population/reproduce_lvk_central_values.ipynb`
 derives this file from the public popsummary files of the release (not included here).
+
+`'Isolated Peak, GWTC-5.0'` is the single-BH distribution of the Isolated Peak model of the same analysis (a mixture of the ~10 M☉ peak and the continuum, central values), tabulated as a joint
+distribution `f(M, χ)` on a grid in `data/LVK_BH_population/gwtc5_isolated_peak_mass_spin.npz`, derived in the same notebook. Unlike the other types the mass and the spin are **correlated** (the two
+subpopulations have different spin distributions), so the joint pdf is not the product of its marginals.
 
 The grid of the clouds must cover the mass and spin ranges of the chosen type.
 

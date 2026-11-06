@@ -49,7 +49,7 @@ class DiskBHPopulation:
     Parameters (all optional; defaults are the fiducial disk model)
     ----------
     bh_type        : type of the population, a key of BH_POPULATION_TYPES: 'reference' (default), 'medium spin', 'low spin',
-                     'high mass', 'high mass, medium spin' or 'Default BBH, GWTC-5.0'. It sets the BH mass
+                     'high mass', 'high mass, medium spin', 'Default BBH, GWTC-5.0' or 'Isolated Peak, GWTC-5.0'. It sets the BH mass
                      and spin ranges and the mass and spin pdfs, with their normalizations
     n_total        : number of BHs in the disk (default: 1e8 BHs in the Galaxy x 0.85 in the disk)
     age_min, age_max : flat age distribution range [s]

@@ -82,16 +82,17 @@ class FlatSpin:
 
 # %% Tabulated mass and spin distributions
 class _Tabulated:
-    """Pdf given by its values `pdf` at the increasing points `x` (linear interpolation between them, zero outside), normalized to 1 on creation."""
+    """Pdf given by its values `pdf` at the increasing points `x` (linear interpolation between them, zero outside). The pdf must already be normalized
+    to 1 (trapezoid rule, which is exact for the linear interpolation): it is not rescaled, and a ValueError is raised if it is not."""
 
     def __init__(self, x, pdf):
         x, pdf = np.array(x, dtype=float), np.array(pdf, dtype=float)
         if x.ndim != 1 or x.shape != pdf.shape or x.size < 2 or np.any(np.diff(x) <= 0) or np.any(pdf < 0):
             raise ValueError("need 1D arrays of the same length (at least 2) with increasing x and a non-negative pdf")
         norm = np.trapezoid(pdf, x)                       # exact for the linear interpolation
-        if not norm > 0:
-            raise ValueError("the pdf is zero everywhere")
-        self._x, self._pdf = x, pdf / norm
+        if not np.isclose(norm, 1.0, rtol=1e-6, atol=0.0):
+            raise ValueError(f"the pdf must be normalized to 1 (trapezoid rule on the given points): its integral is {norm:.8g}")
+        self._x, self._pdf = x, pdf
         self._x.setflags(write=False)
         self._pdf.setflags(write=False)
 
@@ -208,6 +209,58 @@ class Independent(MassSpinDistribution):
         return [("mass", self._mass.describe()), ("spin", self._spin.describe())]
 
 
+class TabulatedMassSpin(MassSpinDistribution):
+    """
+    Joint pdf f(M, chi) tabulated on the grid `mass` [Msun] x `spin`: pdf[i, j] = f(mass[i], spin[j]) (bilinear interpolation between the points, zero
+    outside). The mass and spin can be correlated. The pdf must already be normalized to 1 (trapezoid rule in both variables, which is exact for the
+    bilinear interpolation): it is not rescaled, and a ValueError is raised if it is not. The marginals are the integrals of the interpolated
+    pdf over the other variable, which are linear between the points of the grid.
+    """
+
+    def __init__(self, mass, spin, pdf):
+        mass, spin, pdf = (np.array(a, dtype=float) for a in (mass, spin, pdf))
+        if mass.ndim != 1 or spin.ndim != 1 or pdf.shape != (mass.size, spin.size) or mass.size < 2 or spin.size < 2 \
+                or np.any(np.diff(mass) <= 0) or np.any(np.diff(spin) <= 0) or np.any(pdf < 0):
+            raise ValueError("need increasing 1D grids `mass` and `spin` (at least 2 points each) and a non-negative pdf of shape (len(mass), len(spin))")
+        # the marginals; the constructors check that their integral is 1, which is the normalization of the joint pdf
+        self._mass = TabulatedMass(mass, np.trapezoid(pdf, spin, axis=1))
+        self._spin = TabulatedSpin(spin, np.trapezoid(pdf, mass, axis=0))
+        self._m_grid, self._chi_grid, self._pdf = mass, spin, pdf
+        for a in (self._m_grid, self._chi_grid, self._pdf):
+            a.setflags(write=False)
+        self.m_range, self.chi_range = self._mass.m_range, self._spin.chi_range
+
+    def pdf(self, M, chi):
+        """Normalized joint pdf [Msun^-1] (M and chi broadcast against each other)."""
+        M, chi = np.broadcast_arrays(np.asarray(M, dtype=float), np.asarray(chi, dtype=float))
+        x, y = self._m_grid, self._chi_grid
+        inside = (M >= x[0]) & (M <= x[-1]) & (chi >= y[0]) & (chi <= y[-1])
+        i = np.clip(np.searchsorted(x, M, side="right") - 1, 0, x.size - 2)
+        j = np.clip(np.searchsorted(y, chi, side="right") - 1, 0, y.size - 2)
+        tx, ty = (M - x[i]) / (x[i + 1] - x[i]), (chi - y[j]) / (y[j + 1] - y[j])
+        P = self._pdf
+        f = (1 - tx) * (1 - ty) * P[i, j] + tx * (1 - ty) * P[i + 1, j] + (1 - tx) * ty * P[i, j + 1] + tx * ty * P[i + 1, j + 1]
+        return np.where(inside, f, 0.0)
+
+    def mass_pdf(self, M):
+        return self._mass.pdf(M)
+
+    def spin_pdf(self, chi):
+        return self._spin.pdf(chi)
+
+    @property
+    def mean_mass(self):
+        return self._mass.mean_mass
+
+    @property
+    def mean_spin(self):
+        return self._spin.mean_spin
+
+    def describe(self):
+        return [("mass, spin", f"tabulated joint pdf ({self._m_grid.size} x {self._chi_grid.size} points) on [{self._m_grid[0]:g}, {self._m_grid[-1]:g}] Msun "
+                               f"x [{self._chi_grid[0]:g}, {self._chi_grid[-1]:g}] (correlated)")]
+
+
 # %% Types of population
 SALPETER_INDEX = 2.35      # dN/dM ∝ M^-2.35
 
@@ -215,11 +268,19 @@ DATA_DIR = Path(__file__).resolve().parent / "data"
 
 
 def default_bbh_gwtc5():
-    """Mass and spin distributions of a single BH from the Default BBH model of GWTC-5.0 (central values at z = 0, masses cut to 5-40 Msun),
+    """Mass and spin distributions of a single BH from the Default BBH model of GWTC-5.0 (central values at z = 0, masses cut to 3-100 Msun),
     read from data/LVK_BH_population/gwtc5_default_bbh_mass_spin.npz, which is written by dev/LVK_BH_population/reproduce_lvk_central_values.ipynb.
     The mass and the spin are independent in this model."""
     with np.load(DATA_DIR / "LVK_BH_population" / "gwtc5_default_bbh_mass_spin.npz") as f:
         return Independent(TabulatedMass(f["mass"], f["mass_pdf"]), TabulatedSpin(f["spin"], f["spin_pdf"]))
+
+
+def isolated_peak_gwtc5():
+    """Joint mass and spin distribution of a single BH from the Isolated Peak model of GWTC-5.0 (central values, masses cut to 3-100 Msun):
+    the mixture of the ~10 Msun peak and the continuum, whose spin distributions differ, so the mass and the spin are correlated.
+    Read from data/LVK_BH_population/gwtc5_isolated_peak_mass_spin.npz, which is written by dev/LVK_BH_population/reproduce_lvk_central_values.ipynb."""
+    with np.load(DATA_DIR / "LVK_BH_population" / "gwtc5_isolated_peak_mass_spin.npz") as f:
+        return TabulatedMassSpin(f["mass"], f["spin"], f["pdf"])
 
 
 # The distribution of each type of BH population, as a function without arguments that creates it.
@@ -230,4 +291,5 @@ BH_POPULATION_TYPES = {
     "high mass":              lambda: Independent(PowerLawMass(5.0, 30.0, SALPETER_INDEX), FlatSpin(0.0, 1.0)),
     "high mass, medium spin": lambda: Independent(PowerLawMass(5.0, 30.0, SALPETER_INDEX), FlatSpin(0.0, 0.5)),
     "Default BBH, GWTC-5.0":  default_bbh_gwtc5,
+    "Isolated Peak, GWTC-5.0": isolated_peak_gwtc5,
 }
