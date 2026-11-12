@@ -26,7 +26,7 @@ import numpy as np
 from constants import G_cgs, M_sun, M_sun_eV, alpha_em, c_cgs, e_charge, hbar_eV_s, m_electron_eV
 
 ALPHA_FIT_MAX = 0.5          # the fit of F(alpha) is valid up to about this alpha
-eps_tol = 0.01               # tolerance on the validity of the GW-driven evolution of the cloud, which sets t_lambda
+eps_tol = 0.1                # tolerance on the validity of the GW-driven evolution of the cloud, which sets t_lambda
 
 
 # %% Cloud mass evolution
