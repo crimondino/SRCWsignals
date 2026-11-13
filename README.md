@@ -55,6 +55,7 @@ The three notebooks listed below show complete examples with plots.
 | `strain_freq_distribution.py` | `strain_freq_distribution`: the 2D distribution; `strain_freq_distribution_scan` runs a series of boson masses in parallel; `save_distribution` / `load_distribution` write and read the results (`.npz`). |
 | `strain_upper_limits.py` | The strongest strain upper limit of the CW searches (files in `data/LVK_strain_UL`) in the frequency bin of a given GW frequency. |
 | `t_lambda_vector.py` | Maximum cloud lifetime allowed by the kinetic-mixing coupling of a vector boson (used by `strain_distribution` through `coupling=`). |
+| `t_lambda_scalar.py` | Maximum cloud lifetime allowed by the self-interaction coupling of a scalar boson, as a function of the decay constant `f_a` in units of `G^(-1/2)` (used by `strain_distribution` through `coupling=`). |
 | `precompute_disk_spatial_integral.py` | Writes the table of the spatial integral that `DiskBHPopulation` reads; only needed to regenerate `data/disk_spatial_integral_collapsed.npz`. |
 | `superrad_units.py` | Makes the unit constants of SuperRad consistent (see below); imported by `compute_superrad.py`. |
 | `legacy_galactocentric.py` | The line-of-sight velocity functions in Galactocentric coordinates, kept as a reference (the calculations use observer-centred coordinates). |
@@ -98,8 +99,7 @@ The grid of the clouds must cover the mass and spin ranges of the chosen type.
 - `DiskBHPopulation` and `SuperRadCloudPop` are immutable: parameters are fixed at construction. The cloud population is created empty and
   `populate()` runs SuperRad once, which is the slow step; the distributions are fast to evaluate afterwards.
 - The grid of the clouds must cover exactly the mass and spin ranges of the population (checked by the distribution functions).
-- For scalar bosons only the distribution without a non-gravitational coupling is available: the self-interaction coupling of scalars is not
-  implemented (`strain_distribution` raises `NotImplementedError`). The 2D distribution is computed without a non-gravitational coupling for both spins.
+- The 2D distribution is computed without a non-gravitational coupling for both spins.
 
 ## SuperRad unit constants
 
