@@ -1,0 +1,41 @@
+# submit_strain_freq_scan.sub
+#
+# HTCondor submission for the strain-frequency scan: one job per contiguous slice of the boson-mass grid.
+#
+# This .sub file, run_task.sh and the output/error/log files must live off EOS (e.g. on AFS) -- CERN's
+# standard schedds reject /eos paths here. run_task.sh itself cd's to EOS_DIR (the actual cluster/ setup:
+# code, data, venv, scan_output_2d/) once it starts running, which works fine from any execute node.
+#
+# Setup
+# -----
+#   1. Create a Python environment on EOS, in the cluster/ folder run_task.sh's EOS_DIR points to (on a
+#      node with internet access, e.g. lxplus):
+#        python3 -m venv venv && source venv/bin/activate && pip install -r requirements.txt
+#      or the equivalent conda/module-based setup for the pool. Execute nodes only need to activate it
+#      (see run_task.sh), not install anything.
+#   2. Edit every <-- edit line in run_task.sh (EOS_DIR, N_TASKS, environment activation) and below
+#      (request_memory, request_disk, queue N_TASKS -- N_TASKS must match in both files).
+#   3. Submit from this folder (on AFS, not EOS):
+#        condor_submit submit_strain_freq_scan.sub
+#
+# Resubmitting
+# ------------
+# run_strain_freq_scan.py skips a mass already saved in vector_m1/ or vector_m2/, so a job that is evicted
+# or restarted (condor_submit with the same N_TASKS) picks up where it left off.
+
+executable = run_task.sh
+arguments  = $(ProcId)
+
+request_cpus   = 1
+#request_memory = 2GB
+#request_disk   = 2GB
++JobFlavour    = "longlunch"
+
+getenv     = false
+should_transfer_files   = NO
+
+output = output/scan.$(ClusterId).$(ProcId).out
+error  = error/scan.$(ClusterId).$(ProcId).err
+log    = log/scan.$(ClusterId).log
+
+queue 250

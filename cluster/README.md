@@ -1,0 +1,61 @@
+# cluster/
+
+Self-contained folder to run the vector-boson 2D strain-frequency scan (`run_strain_freq_scan.py`) on a cluster:
+everything it needs (the relevant `dev/` modules and data files) is vendored here, so copying this folder alone is
+enough.
+
+## Contents
+
+| File | Content |
+|---|---|
+| `run_strain_freq_scan.py` | The scan: both superradiant levels (m = 1, 2) of a vector boson, zero kinetic mixing, reference BH population, for one slice `[start, end)` of the fixed boson-mass grid. |
+| `run_task.sh` | HTCondor job wrapper: `cd`s to the EOS copy of this folder (`EOS_DIR`, hardcoded at the top), computes its own mass-index slice from `$(Process)` and `N_TASKS`, then runs `run_strain_freq_scan.py` there. Lives off EOS (e.g. on AFS), together with the `.sub` file — see "Submitting on CERN HTCondor" below. |
+| `submit_strain_freq_scan.sub` | HTCondor submit file: `queue N_TASKS` jobs, one per slice. |
+| `sync_from_dev.sh` | Re-copies the modules and data files below from `../` (`dev/`) into this folder; rerun it (in the repo, not on the cluster) after changing any of them, before copying `cluster/` again. |
+| `requirements.txt` | Python packages needed (`numpy`, `scipy`, `superrad`). |
+| `constants.py`, `bh_mass_spin_distributions.py`, `bh_population.py`, `compute_distance_limits.py`, `superrad_units.py`, `compute_superrad.py`, `superrad_cloud_pop.py`, `strain_freq_distribution.py` | Vendored copies of the `dev/` modules the scan imports. |
+| `data/*.npz` | Vendored copies of the tables these modules need: the disk spatial integral and the vector m = 2, 3 growth-time tables. |
+| `scan_output_2d/vector_m1/`, `scan_output_2d/vector_m2/` | Default output directories (must exist; the script does not create them). |
+
+## Setup on the cluster
+
+```bash
+python3 -m venv venv
+source venv/bin/activate
+pip install -r requirements.txt
+```
+
+(or the cluster's equivalent conda/module-based environment with the same three packages).
+
+## Running
+
+Directly (single-core; the script has no multiprocessing):
+
+```bash
+python3 run_strain_freq_scan.py 0 50 --outdir scan_output_2d
+```
+
+As an HTCondor job batch (after editing the `<-- edit` lines in `run_task.sh` — `EOS_DIR`, `N_TASKS`, environment
+activation — and in `submit_strain_freq_scan.sub` — `request_memory`/`request_disk`, `queue N_TASKS`; `N_TASKS`
+must match in both files):
+
+```bash
+condor_submit submit_strain_freq_scan.sub
+```
+
+A mass already saved in `scan_output_2d/vector_m1/` or `vector_m2/` is skipped, so a killed or resubmitted task
+picks up where it left off.
+
+### Submitting on CERN HTCondor
+
+CERN's standard schedds reject `/eos` paths used directly in a submit file (`executable`, `log`, `output`, `error`).
+So this folder (code, `data/`, `venv/`, `scan_output_2d/`) stays on EOS, but `run_task.sh`/`test_task.sh`, the two
+`.sub` files, and the `output/`, `error/`, `log/` directories they write to must live off EOS instead — e.g. on AFS.
+`run_task.sh`/`test_task.sh` `cd` to the EOS copy (`EOS_DIR`, hardcoded at the top of each) once they start running,
+which works fine since the restriction is only on the submit file's own fields, not on what the running job does.
+
+## Keeping this folder in sync with dev/
+
+`dev/` is the source of truth; this folder holds plain copies, not symlinks (so it is a self-contained unit to
+copy elsewhere). If any of the vendored files change, run `./sync_from_dev.sh` from inside the repo and copy
+`cluster/` to the cluster again.
