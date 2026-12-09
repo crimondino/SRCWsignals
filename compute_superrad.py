@@ -16,7 +16,8 @@ arrays with shape (n_M, n_chi) (entries are filled only where valid is True):
     valid       True where SuperRad returns a cloud of the requested level with finite quantities
     tsr_next    growth time of the next level, m + 1 [s], from the tabulated values in
                 data/growth_time_m{m+1}_{scalar,vector}.npz (inf where not available): m = 2 (scalar and vector)
-                for m = 1, and m = 3 (vector only) for m = 2; for the scalar m = 2 level it is inf
+                for m = 1, and m = 3 (vector only) for m = 2; for the scalar m = 2 level it is inf. It is evaluated
+                at the BH mass and spin left once the level m has saturated
 
 Units: seconds for times, Hz for frequencies, BH masses in Msun.
 """
@@ -160,7 +161,9 @@ def compute_superrad_m1(M_mid, chi_mid, mu_eV, spin, r_c_kpc=R_D_KPC_DEFAULT):
                 if wf.azimuthal_num() != 1:
                     continue
                 q = _cloud_quantities(wf, M, chi, r_c_kpc)
-                t2 = m_next_growth_time(1, wf._mu * M, chi, M, spin)
+                # the next level grows on the BH left behind once the m = 1 level has saturated
+                M_f, chi_f = wf.mass_bh_final(), wf.spin_bh_final()
+                t2 = m_next_growth_time(1, wf._mu * M_f, chi_f, M_f, spin)
                 if np.isfinite(t2) and t2 > 0:
                     out["tsr_next"][i, j] = t2
                 if q is None:
@@ -192,7 +195,9 @@ def compute_superrad_m2(M_mid, chi_mid, mu_eV, spin, r_c_kpc=R_D_KPC_DEFAULT):
                     continue
                 q = _cloud_quantities(wf, M, chi, r_c_kpc)
                 if spin == 1:
-                    t3 = m_next_growth_time(2, wf._mu * M, chi, M, spin)
+                    # the next level grows on the BH left behind once the m = 2 level has saturated
+                    M_f, chi_f = wf.mass_bh_final(), wf.spin_bh_final()
+                    t3 = m_next_growth_time(2, wf._mu * M_f, chi_f, M_f, spin)
                     if np.isfinite(t3) and t3 > 0:
                         out["tsr_next"][i, j] = t3
                 if q is None:

@@ -8,14 +8,14 @@ enough.
 
 | File | Content |
 |---|---|
-| `run_strain_freq_scan.py` | The scan: both superradiant levels (m = 1, 2) of a vector boson, zero kinetic mixing, reference BH population, for one slice `[start, end)` of the fixed boson-mass grid. |
+| `run_strain_freq_scan.py` | The scan: the m = 1 superradiant level of a vector boson, zero kinetic mixing, reference BH population, for one slice `[start, end)` of the fixed logarithmically spaced boson-mass grid. |
 | `run_task.sh` | HTCondor job wrapper: `cd`s to the EOS copy of this folder (`EOS_DIR`, hardcoded at the top), computes its own mass-index slice from `$(Process)` and `N_TASKS`, then runs `run_strain_freq_scan.py` there. Lives off EOS (e.g. on AFS), together with the `.sub` file — see "Submitting on CERN HTCondor" below. |
 | `submit_strain_freq_scan.sub` | HTCondor submit file: `queue N_TASKS` jobs, one per slice. |
 | `sync_from_dev.sh` | Re-copies the modules and data files below from `../` (`dev/`) into this folder; rerun it (in the repo, not on the cluster) after changing any of them, before copying `cluster/` again. |
 | `requirements.txt` | Python packages needed (`numpy`, `scipy`, `superrad`). |
 | `constants.py`, `bh_mass_spin_distributions.py`, `bh_population.py`, `compute_distance_limits.py`, `superrad_units.py`, `compute_superrad.py`, `superrad_cloud_pop.py`, `strain_freq_distribution.py` | Vendored copies of the `dev/` modules the scan imports. |
 | `data/*.npz` | Vendored copies of the tables these modules need: the disk spatial integral and the vector m = 2, 3 growth-time tables. |
-| `scan_output_2d/vector_m1/`, `scan_output_2d/vector_m2/` | Default output directories (must exist; the script does not create them). |
+| `scan_output_2d/vector_m1/` | Default output directory (must exist; the script does not create it). |
 
 ## Setup on the cluster
 
@@ -43,7 +43,7 @@ must match in both files):
 condor_submit submit_strain_freq_scan.sub
 ```
 
-A mass already saved in `scan_output_2d/vector_m1/` or `vector_m2/` is skipped, so a killed or resubmitted task
+A mass already saved in `scan_output_2d/vector_m1/` is skipped, so a killed or resubmitted task
 picks up where it left off.
 
 ### Submitting on CERN HTCondor

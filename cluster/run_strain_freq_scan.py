@@ -1,8 +1,8 @@
 """
-Cluster job: 2D strain-frequency distribution dn/(dlog h dnu) of a vector (dark photon) boson, for both superradiant
-levels m = 1 and m = 2, at zero kinetic-mixing coupling, with the reference BH population.
+Cluster job: 2D strain-frequency distribution dn/(dlog h dnu) of a vector (dark photon) boson, for the superradiant
+level m = 1, at zero kinetic-mixing coupling, with the reference BH population.
 
-The full scan covers N_MASS boson masses mu_eV, evenly spaced over [MU_MIN, MU_MAX] eV (chosen so that the bare GW
+The full scan covers N_MASS boson masses mu_eV, logarithmically spaced over [MU_MIN, MU_MAX] eV (chosen so that the bare GW
 frequency mu / (pi hbar) spans the [10, 2048] Hz band of the CW searches). One job runs a contiguous slice of this
 grid, given by the two positional indices START and END (END exclusive, as a Python slice): splitting the scan into
 many such jobs is how the full grid gets covered on a cluster.
@@ -46,7 +46,7 @@ from superrad_cloud_pop import SuperRadCloudPop
 
 MU_MIN, MU_MAX, N_MASS = 1e-14, 5e-12, 2500     # full boson-mass grid [eV]: f = mu / (pi hbar) spans ~[4.8, 2418] Hz
 SPIN = 1                                        # vector boson
-LEVELS = (1, 2)
+LEVELS = (1,)
 N_M_EDGES, N_CHI_EDGES = 41, 37                 # (M, chi) grid
 H = np.logspace(-26, -22, 40)                   # strains
 FDOT_MAX = 1e-12                                # maximum spin-up rate of the search [Hz/s]
@@ -54,7 +54,7 @@ FDOT_MAX = 1e-12                                # maximum spin-up rate of the se
 
 def mass_grid():
     """The full, fixed grid of N_MASS boson masses [eV] that a cluster run covers, split across jobs by index."""
-    return np.linspace(MU_MIN, MU_MAX, N_MASS)
+    return np.geomspace(MU_MIN, MU_MAX, N_MASS)
 
 
 def mass_tag(idx, mu_eV):
@@ -63,7 +63,7 @@ def mass_tag(idx, mu_eV):
 
 
 def run_scan(start, end, outdir):
-    """Compute and save the m = 1 and m = 2 distributions of mass_grid()[start:end] (END exclusive) in outdir,
+    """Compute and save the distributions of the levels in LEVELS for mass_grid()[start:end] (END exclusive) in outdir,
     one mass at a time in this process (no multiprocessing: one job, one CPU)."""
     mu_values = mass_grid()[start:end]
     idx_values = np.arange(start, end)
@@ -99,7 +99,7 @@ def main():
     p.add_argument("start", type=int, help=f"first index (into the {N_MASS}-mass grid) to run")
     p.add_argument("end", type=int, help="index after the last one to run (Python slice convention)")
     p.add_argument("--outdir", type=Path, default=_HERE / "scan_output_2d",
-                    help="directory with the existing vector_m1/ and vector_m2/ subdirectories (default: ./scan_output_2d)")
+                    help="directory with the existing vector_m1/ subdirectory (default: ./scan_output_2d)")
     args = p.parse_args()
     if not (0 <= args.start < args.end <= N_MASS):
         p.error(f"need 0 <= start < end <= {N_MASS}, got start={args.start}, end={args.end}")
