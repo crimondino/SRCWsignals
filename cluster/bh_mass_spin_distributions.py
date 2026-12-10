@@ -292,4 +292,10 @@ BH_POPULATION_TYPES = {
     "high mass, medium spin": lambda: Independent(PowerLawMass(5.0, 30.0, SALPETER_INDEX), FlatSpin(0.0, 0.5)),
     "Default BBH, GWTC-5.0":  default_bbh_gwtc5,
     "Isolated Peak, GWTC-5.0": isolated_peak_gwtc5,
+    "spin01":                 lambda: Independent(PowerLawMass(5.0, 20.0, SALPETER_INDEX), FlatSpin(0.0, 0.1)),
+    "spin02":                 lambda: Independent(PowerLawMass(5.0, 20.0, SALPETER_INDEX), FlatSpin(0.0, 0.2)),
+    "merger remnants":        lambda: Independent(PowerLawMass(5.0, 20.0, SALPETER_INDEX), FlatSpin(0.6, 0.8)),
+    "spin002":                lambda: Independent(PowerLawMass(5.0, 20.0, SALPETER_INDEX), FlatSpin(0.0, 0.02)),
+    "spin003":                lambda: Independent(PowerLawMass(5.0, 20.0, SALPETER_INDEX), FlatSpin(0.0, 0.03)),
+    "spin005":                lambda: Independent(PowerLawMass(5.0, 20.0, SALPETER_INDEX), FlatSpin(0.0, 0.05)),
 }

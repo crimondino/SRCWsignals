@@ -9,7 +9,7 @@ enough.
 | File | Content |
 |---|---|
 | `run_strain_freq_scan.py` | The scan: the m = 1 superradiant level of a vector boson, zero kinetic mixing, reference BH population, for one slice `[start, end)` of the fixed logarithmically spaced boson-mass grid. |
-| `run_strain_scan_1d.py` | The 1D scan: strain distributions of the m = 1 level of a vector boson for 4 BH populations, on the same mass grid; see "1D strain scan" below. |
+| `run_strain_scan_1d.py` | The 1D scan: strain distributions of the m = 1 level of a vector boson for the BH populations in `BH_TYPES`, on the same mass grid; see "1D strain scan" below. |
 | `run_task_1d.sh`, `submit_strain_scan_1d.sub` | HTCondor job wrapper and submit file of the 1D scan. |
 | `run_task.sh` | HTCondor job wrapper: `cd`s to the EOS copy of this folder (`EOS_DIR`, hardcoded at the top), computes its own mass-index slice from `$(Process)` and `N_TASKS`, then runs `run_strain_freq_scan.py` there. Lives off EOS (e.g. on AFS), together with the `.sub` file — see "Submitting on CERN HTCondor" below. |
 | `submit_strain_freq_scan.sub` | HTCondor submit file: `queue N_TASKS` jobs, one per slice. |
@@ -58,8 +58,11 @@ which works fine since the restriction is only on the submit file's own fields, 
 
 ## 1D strain scan
 
-25 jobs of 100 masses each, saved in `scan_output_1d/vector_m1/` (one `.npz` per mass with all the populations; the
-content is listed at the top of `run_strain_scan_1d.py`). Quick test, in this folder with the environment active:
+25 jobs of 100 masses each, saved in `scan_output_1d_spin_low/vector_m1/` (one `.npz` per mass with all the populations; the
+content is listed at the top of `run_strain_scan_1d.py`). The populations now run are `spin002`, `spin003` and
+`spin005` (maximum spin 0.02, 0.03, 0.05). Earlier runs: `reference`, `medium spin`, `low spin`, `Default BBH, GWTC-5.0`
+in `scan_output_1d/`; `spin01`, `spin02`, `merger remnants` in `scan_output_1d_spin/`. Masses already saved are skipped, so change the output folder (`OUTDIR` in `run_task_1d.sh`) together
+with `BH_TYPES`. Quick test, in this folder with the environment active:
 
 ```bash
 python3 run_strain_scan_1d.py 600 602

@@ -18,7 +18,7 @@ Content of each .npz (n_pop = len(BH_TYPES), n_h = len(H)):
 
 Usage
 -----
-    python run_strain_scan_1d.py 0 100 --outdir scan_output_1d
+    python run_strain_scan_1d.py 0 100 --outdir scan_output_1d_spin_low
 """
 
 # %% Setup
@@ -48,7 +48,7 @@ from superrad_cloud_pop import SuperRadCloudPop
 MU_MIN, MU_MAX, N_MASS = 1e-14, 5e-12, 2500     # full boson-mass grid [eV], as in run_strain_freq_scan.py
 SPIN = 1                                        # vector boson
 LEVEL = 1
-BH_TYPES = ("reference", "medium spin", "low spin", "Default BBH, GWTC-5.0")
+BH_TYPES = ("spin002", "spin003", "spin005")               # use a new --outdir when changing them: saved masses are skipped
 N_M_EDGES, N_CHI_EDGES = 41, 37                 # (M, chi) grid, covering the ranges of each population
 H = np.logspace(-26, -22, 40)                   # strains
 FDOT_MAX = 1e-12                                # maximum spin-up rate of the search [Hz/s]
@@ -110,8 +110,8 @@ def main():
                                  formatter_class=argparse.RawDescriptionHelpFormatter)
     p.add_argument("start", type=int, help=f"first index (into the {N_MASS}-mass grid) to run")
     p.add_argument("end", type=int, help="index after the last one to run (Python slice convention)")
-    p.add_argument("--outdir", type=Path, default=_HERE / "scan_output_1d",
-                    help="output directory (default: ./scan_output_1d)")
+    p.add_argument("--outdir", type=Path, default=_HERE / "scan_output_1d_spin_low",
+                    help="output directory (default: ./scan_output_1d_spin_low)")
     args = p.parse_args()
     if not (0 <= args.start < args.end <= N_MASS):
         p.error(f"need 0 <= start < end <= {N_MASS}, got start={args.start}, end={args.end}")
