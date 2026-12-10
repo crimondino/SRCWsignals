@@ -1,0 +1,145 @@
+"""
+Functions to get N_events(boson mass) for any BH population and kinetic-mixing coupling, from the 2d strain-frequency
+distribution of the reference population at zero coupling, rescaled with the 1d strain distributions.
+
+The 2d distribution of the population theta at the coupling lambda is approximated by
+
+    dn/(dlog h dnu) (h, nu | lambda, theta) = eps(h | lambda, theta) dn/(dlog h dnu) (h, nu | 0, theta_ref),
+
+    eps(h | lambda, theta) = dn/dlog h (h | lambda, theta) / dn/dlog h (h | 0, theta_ref),
+
+and the events are counted above a table of strain upper limits (starts, h0_min, widths), with the lower edges [Hz],
+the upper limits and the widths [Hz] of its frequency bins. The spread in frequency is the one of the reference.
+
+The inputs are folders with one .npz file per boson mass, matched by file name: the 2d distributions of the reference
+at zero coupling (run_strain_freq_scan.py) and 1d distributions (run_strain_scan_1d.py). A 1d file has the keys h,
+mu_eV, bh_types (n_pop,) and dn_dlogh, with shape (n_pop, n_h) at zero coupling, or (n_pop, n_lambda, n_h) together
+with the key coupling (n_lambda,) for finite couplings (the order of the axes of strain_distribution called with a
+list of couplings, stacked over the populations).
+
+n_events_scan does the whole mass scan; it is used in plot_Nev_vs_mass.ipynb.
+
+Units: frequencies in Hz, boson masses in eV.
+"""
+
+# %% Setup
+import sys
+from pathlib import Path
+
+try:
+    _HERE = Path(__file__).resolve().parent
+except NameError:                                  # interactive window without __file__
+    _HERE = Path.cwd() / "dev" if (Path.cwd() / "dev").is_dir() else Path.cwd()
+if str(_HERE) not in sys.path:
+    sys.path.insert(0, str(_HERE))
+
+import numpy as np
+
+from dn_dhdf_binned import integrate_over_h0_variable, lookup_h0_min
+
+REF_BH_TYPE = "reference"
+
+
+# %% Rescaling
+def efficiency(dn_dlogh, dn_dlogh_ref):
+    """
+    eps(h) = dn_dlogh / dn_dlogh_ref, with dn_dlogh of shape (..., n_h) (any leading axes, e.g. populations and couplings)
+    and dn_dlogh_ref of shape (n_h,). It is 0 where the reference vanishes, since there is nothing to rescale there.
+    """
+    dn_dlogh, ref = np.asarray(dn_dlogh, dtype=float), np.asarray(dn_dlogh_ref, dtype=float)
+    return np.divide(dn_dlogh, ref, out=np.zeros(dn_dlogh.shape), where=ref > 0.0)
+
+
+def rescale_2d(dn_dlogh_dnu_ref, eps):
+    """2d distributions (..., n_h, n_f) from the reference one (n_h, n_f) and the efficiencies eps (..., n_h)."""
+    return np.asarray(eps)[..., None] * dn_dlogh_dnu_ref
+
+
+def count_events(freq, h, dn_dlogh_dnu, table):
+    """
+    Number of signals above the upper limits `table` = (starts, h0_min, widths) of the 2d distribution
+    dn_dlogh_dnu (..., n_h, n_f). Returns an array with the shape of the leading axes.
+    """
+    starts, h0_min, widths = table
+    h0_min_here = lookup_h0_min(freq, starts, h0_min, widths)
+    lead = dn_dlogh_dnu.shape[:-2]
+    n = np.zeros(lead)
+    for i in np.ndindex(lead):
+        dNdnu = integrate_over_h0_variable(freq, h, dn_dlogh_dnu[i].T, h0_min_here, h.max())
+        n[i] = np.trapezoid(dNdnu, x=freq)
+    return n
+
+
+# %% Files
+def load_1d(path):
+    """(h, mu_eV, bh_types, coupling, dn_dlogh) of a 1d file, with dn_dlogh of shape (n_pop, n_lambda, n_h)."""
+    with np.load(path) as d:
+        h, mu_eV, dn = d["h"], float(d["mu_eV"]), d["dn_dlogh"]
+        bh_types = [str(s) for s in d["bh_types"]]
+        coupling = np.atleast_1d(d["coupling"]).astype(float) if "coupling" in d.files else np.zeros(1)
+    if dn.ndim == 2:
+        dn = dn[:, None, :]
+    if dn.shape != (len(bh_types), len(coupling), len(h)):
+        raise ValueError(f"'{path}': dn_dlogh has shape {dn.shape}, expected (n_pop, n_lambda, n_h) = "
+                         f"{(len(bh_types), len(coupling), len(h))}")
+    return h, mu_eV, bh_types, coupling, dn
+
+
+def reference_1d(path):
+    """(h, mu_eV, dn_dlogh) of the reference population at zero coupling in a 1d file."""
+    h, mu_eV, bh_types, coupling, dn = load_1d(path)
+    if REF_BH_TYPE not in bh_types or not np.any(coupling == 0.0):
+        raise ValueError(f"'{path}' does not contain the '{REF_BH_TYPE}' population at zero coupling")
+    return h, mu_eV, dn[bh_types.index(REF_BH_TYPE), np.flatnonzero(coupling == 0.0)[0]]
+
+
+def rescaled_distribution(path_2d, path_ref_1d, path_target_1d):
+    """
+    The 2d distributions of all the populations and couplings of path_target_1d, for one boson mass.
+    Returns a dict with freq, h, mu_eV, bh_types, coupling, eps (n_pop, n_lambda, n_h),
+    dn_dlogh_dnu (n_pop, n_lambda, n_h, n_f) and dn_dlogh_dnu_ref (n_h, n_f).
+    """
+    with np.load(path_2d) as d:
+        freq, h, mu_eV, dist_ref = d["freq"], d["h"], float(d["mu_eV"]), d["dn_dlogh_dnu"]
+    h_ref, mu_ref, dn_ref = reference_1d(path_ref_1d)
+    h_t, mu_t, bh_types, coupling, dn_t = load_1d(path_target_1d)
+    for other_h, other_mu, path in ((h_ref, mu_ref, path_ref_1d), (h_t, mu_t, path_target_1d)):
+        if not (np.array_equal(other_h.shape, h.shape) and np.allclose(other_h, h, rtol=1e-10, atol=0.0)
+                and np.isclose(other_mu, mu_eV, rtol=1e-10, atol=0.0)):
+            raise ValueError(f"the strains or the boson mass of '{path}' differ from those of '{path_2d}'")
+    eps = efficiency(dn_t, dn_ref)
+    return dict(freq=freq, h=h, mu_eV=mu_eV, bh_types=bh_types, coupling=coupling, eps=eps,
+                dn_dlogh_dnu=rescale_2d(dist_ref, eps), dn_dlogh_dnu_ref=dist_ref)
+
+
+# %% Mass scan
+def n_events_scan(ref_2d_dir, ref_1d_dir, target_1d_dir, table):
+    """
+    N_events of all the masses of ref_2d_dir. Returns a dict with mu_eV (n_mass,), bh_types, coupling,
+    N_events (n_pop, n_lambda, n_mass) and N_events_ref (n_mass,), the count of the 2d reference itself.
+    """
+    files = sorted(Path(ref_2d_dir).glob("*.npz"))
+    if not files:
+        raise FileNotFoundError(f"no .npz files in '{ref_2d_dir}'")
+    missing = [f.name for f in files
+               if not ((Path(ref_1d_dir) / f.name).exists() and (Path(target_1d_dir) / f.name).exists())]
+    if missing:
+        print(f"skipping {len(missing)} masses without 1d files, e.g. '{missing[0]}'")
+        files = [f for f in files if f.name not in missing]
+
+    mu_eV, n_events, n_ref, bh_types, coupling = [], [], [], None, None
+    for k, f in enumerate(files):
+        d = rescaled_distribution(f, Path(ref_1d_dir) / f.name, Path(target_1d_dir) / f.name)
+        if bh_types is None:
+            bh_types, coupling = d["bh_types"], d["coupling"]
+        elif d["bh_types"] != bh_types or not np.array_equal(d["coupling"], coupling):
+            raise ValueError(f"the populations or couplings of '{f.name}' differ from those of the other masses")
+        mu_eV.append(d["mu_eV"])
+        n_events.append(count_events(d["freq"], d["h"], d["dn_dlogh_dnu"], table))
+        n_ref.append(float(count_events(d["freq"], d["h"], d["dn_dlogh_dnu_ref"], table)))
+        if (k + 1) % 500 == 0:
+            print(f"  {k + 1}/{len(files)} masses", flush=True)
+
+    order = np.argsort(mu_eV)
+    return dict(mu_eV=np.array(mu_eV)[order], bh_types=np.array(bh_types), coupling=coupling,
+                N_events=np.moveaxis(np.array(n_events), 0, -1)[..., order], N_events_ref=np.array(n_ref)[order])
