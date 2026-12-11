@@ -18,7 +18,7 @@ from functools import lru_cache
 from pathlib import Path
 
 import numpy as np
-from scipy.interpolate import CubicHermiteSpline, CubicSpline
+from scipy.interpolate import CubicHermiteSpline, CubicSpline, RectBivariateSpline
 
 from constants import Gyr_s, r_obs_kpc, v_phi_obs_kms, v_escape_MW_kms
 from bh_mass_spin_distributions import BH_POPULATION_TYPES
@@ -34,6 +34,20 @@ def _spatial_integral_table():
         raise FileNotFoundError(f"'{_SPATIAL_TABLE}' not found; run precompute_disk_spatial_integral.py first")
     t = np.load(_SPATIAL_TABLE)
     return t["d_tilde"], t["r_obs_tilde"], t["H"], t["g"]
+
+
+_SPATIAL_TABLE_KM = Path(__file__).resolve().parent / "data" / "disk_spatial_integral_kinetic_mixing.npz"
+
+
+@lru_cache(maxsize=1)
+def _spatial_integral_table_km():
+    """Table written by precompute_disk_spatial_integral_kinetic_mixing.py, read once per process: the interpolant of
+    ln R(d, a), the suppression of the spatial integral by the weight d / (d + a) (see spatial_integral_kinetic_mixing)."""
+    if not _SPATIAL_TABLE_KM.exists():
+        raise FileNotFoundError(f"'{_SPATIAL_TABLE_KM}' not found; run precompute_disk_spatial_integral_kinetic_mixing.py first")
+    with np.load(_SPATIAL_TABLE_KM) as t:
+        d, a, ln_R, r_obs_tilde = t["d_tilde"], t["a"], t["ln_R"], float(t["r_obs_tilde"])
+    return RectBivariateSpline(np.log(d), np.log(a), ln_R, kx=3, ky=3, s=0), (float(a[0]), float(a[-1])), r_obs_tilde
 
 
 def _parameter(name):
@@ -244,6 +258,37 @@ class DiskBHPopulation:
         out = np.zeros(nonempty.shape)
         if nonempty.any():                       # the spline is only evaluated for the non-empty intervals
             out[nonempty] = self._H_spline(b[nonempty]) - self._H_spline(a[nonempty])
+        return out[()]
+
+    def spatial_integral_kinetic_mixing(self, d_min_kpc, d_max_kpc, a):
+        """
+        Spatial integral of the disk without velocity (frequency) spread, as spatial_integral_no_spread, with the
+        kinetic-mixing weight d / (d + a) = 1 / (1 + d_h tau_GW / (d tau_EM)) in the integrand (d in units of r_d), where
+        a = (d_h / r_d) tau_GW / tau_EM >= 0. The arguments are scalars or arrays, broadcast together; a = 0 gives
+        spatial_integral_no_spread.
+
+        The integral up to the distance d is H(d) R(d, a), with H the spline of spatial_integral_no_spread and R(d, a) in
+        [0, 1] from a table; below the range of a of the table R = 1 and above it R is proportional to 1 / a. The table is
+        only available for the default r_obs / r_d.
+        """
+        R_spline, (a_lo, a_hi), r_obs_tilde = _spatial_integral_table_km()
+        if not np.isclose(r_obs_kpc / self.r_d_kpc, r_obs_tilde, rtol=1e-9, atol=0.0):
+            raise ValueError(f"the kinetic-mixing spatial integral is tabulated for r_obs/r_d = {r_obs_tilde:.4f} only, "
+                             f"not {r_obs_kpc / self.r_d_kpc:.4f}")
+        d0, d1 = np.broadcast_arrays(*(np.clip(np.asarray(d, dtype=float) / self.r_d_kpc, self._d_tilde_lo, self._d_tilde_hi)
+                                       for d in (d_min_kpc, d_max_kpc)))
+        a = np.broadcast_to(np.asarray(a, dtype=float), d0.shape)
+
+        def integral(d, a):
+            R = np.exp(R_spline.ev(np.log(d), np.log(np.clip(a, a_lo, a_hi))))
+            with np.errstate(divide="ignore"):                   # R * a_hi / a is only used above the table
+                R = np.where(a > a_hi, R * a_hi / a, np.where(a < a_lo, 1.0, R))
+            return self._H_spline(d) * R
+
+        nonempty = d1 > d0
+        out = np.zeros(nonempty.shape)
+        if nonempty.any():                       # the splines are only evaluated for the non-empty intervals
+            out[nonempty] = integral(d1[nonempty], a[nonempty]) - integral(d0[nonempty], a[nonempty])
         return out[()]
 
     # ------------------------------------------------------------------

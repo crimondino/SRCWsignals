@@ -9,9 +9,9 @@ DEV="$(dirname "$HERE")"
 
 PY_FILES=(constants.py bh_mass_spin_distributions.py bh_population.py compute_distance_limits.py
           superrad_units.py compute_superrad.py superrad_cloud_pop.py strain_freq_distribution.py
-          t_lambda_vector.py strain_distribution.py)
+          t_lambda_vector.py strain_distribution.py strain_distribution_kinetic_mixing.py)
 DATA_FILES=(disk_spatial_integral_collapsed.npz growth_time_m2_vector.npz growth_time_m3_vector.npz
-            LVK_BH_population/gwtc5_default_bbh_mass_spin.npz)
+            disk_spatial_integral_kinetic_mixing.npz LVK_BH_population/gwtc5_default_bbh_mass_spin.npz)
 
 for f in "${PY_FILES[@]}"; do
     cp "$DEV/$f" "$HERE/$f"

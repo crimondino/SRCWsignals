@@ -129,14 +129,15 @@ class SuperRadCloudPop:
     tsr_next   = _result("tsr_next")
     valid      = _result("valid")
 
-    def distance_limits(self, h, tau_min, tau_max, t_lambda=None, fgw_dot_max=None):
+    def distance_limits(self, h, tau_min, tau_max, t_lambda=None, fgw_dot_max=None, tau_em=None):
         """
         Distance intervals [kpc] with support on the (M, chi, h) grid, for BH ages between tau_min and tau_max [s];
+        tau_em [s] is the electromagnetic decay time (see compute_distance_limits); None means GW emission alone.
         """
         self._require_populated()
         return compute_distance_limits(self._hrd, self._tgw, self._tsr, h, tau_min, tau_max, valid=self._valid,
                                        tsr_next=self._tsr_next, t_lambda=t_lambda,
-                                       fgw_dot=self._fgw_dot, fgw_dot_max=fgw_dot_max, r_c_kpc=self._r_c_kpc)
+                                       fgw_dot=self._fgw_dot, fgw_dot_max=fgw_dot_max, r_c_kpc=self._r_c_kpc, tau_em=tau_em)
 
     def summary(self):
         lines = ["SuperRadCloudPop",

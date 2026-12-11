@@ -12,8 +12,12 @@ pair-production "effective" gate: tau_EM is infinite, i.e. no suppression, where
 is below alpha mu). Unlike strain_distribution, which only asks whether the GW-driven evolution of the cloud is
 still a good approximation within a tolerance (and otherwise discards the signal through t_lambda), this weights
 every distance (equivalently every time since saturation) by the fraction of the GW power that survives the
-kinetic-mixing electromagnetic losses. Only the vector, m = 1 level is implemented (the fit F(alpha) is only valid
-there); the distance limits are computed without a t_lambda cutoff.
+kinetic-mixing electromagnetic losses. The distance limits d0, d1 are computed with the same cloud evolution,
+M_c(0) / M_c(t) = exp(t / tau_EM) + (tau_EM / tau_GW) (exp(t / tau_EM) - 1) (compute_distance_limits with tau_em), and
+without a t_lambda cutoff. Only the vector, m = 1 level is implemented (the fit F(alpha) is only valid there).
+
+The spatial integral is pop.spatial_integral_kinetic_mixing, the analogue of the pop.spatial_integral_no_spread of
+strain_distribution.py, which is read from a precomputed table.
 
 Units: BH masses in Msun, distances in kpc, times in seconds, frequencies in Hz.
 """
@@ -34,14 +38,8 @@ import operator
 
 import numpy as np
 
-from constants import G_cgs, M_sun, M_sun_eV, c_cgs, hbar_eV_s, r_obs_kpc
+from constants import G_cgs, M_sun, M_sun_eV, c_cgs, hbar_eV_s
 from t_lambda_vector import ALPHA_FIT_MAX, F_alpha, Gamma_pair_fn, tau_em
-
-N_D = 16        # Gauss-Legendre nodes of the integral over the distance, per piece of a distance interval
-D_RATIO = 3.0   # a distance interval is split at the Galactic centre and at the distances r_obs * D_RATIO^k
-N_ALPHA = 32    # Gauss-Legendre nodes of each of the two pieces of the integral over the angle alpha in [0, pi]
-_CHUNK = 32     # (h, interval) pairs of a cloud that are processed at once, to bound the memory
-
 
 # %% Kinetic-mixing EM decay time
 def tau_EM_vector(clouds, eps):
@@ -83,86 +81,6 @@ def tau_EM_vector(clouds, eps):
         t_em = np.where(F > 0, t_em, np.nan)
     tau = np.where(np.isnan(t_em), np.nan, np.where(effective, t_em, np.inf))    # (..., n_M, n_chi)
     return np.where(valid, tau, np.nan)
-
-
-# %% Spatial integral
-def spatial_integral_kinetic_mixing(pop, clouds, lim, tau_em_grid):
-    """
-    Spatial integral weighted by the kinetic-mixing suppression factor, for every cloud and strain, with the two
-    pieces of the distance interval of `lim` (the output of clouds.distance_limits, computed WITHOUT a t_lambda
-    cutoff) summed:
-
-        int dd/r_d  exp(-rho/r_d) / (1 + d_h tau_GW / (d tau_EM))  int_0^pi dalpha,
-
-    over the distance intervals [d_lo, d_hi] clipped to the range of distances of the 1D spatial integral
-    (pop.spatial_distance_range_kpc), with d, alpha the observer-centred polar coordinates in the disk and rho the
-    Galactocentric radius (the same distance/angle quadrature as spatial_integral_velocity in
-    strain_freq_distribution.py: split at the Galactic centre and at r_obs * D_RATIO^k, Gauss-Legendre nodes in both
-    d and alpha; here without the velocity/frequency convolution, since there is no frequency spread). The mass,
-    spin and age pdfs, tau_GW, d_h and the normalization are not included. d_h tau_GW / (d tau_EM) does not depend
-    on r_d, so d_h and d need not be converted to the tilde (r_d-normalized) coordinates for this ratio.
-
-    tau_em_grid : (n_M, n_chi) [s] kinetic-mixing EM decay time (e.g. from tau_EM_vector); inf where there is no
-                  suppression, NaN where it is undefined (excludes the cell, as t_lambda_vector's NaN would).
-    Returns an array with shape (n_M, n_chi, n_h); 0 at the invalid (M, chi) pairs, where tau_em_grid is NaN, or
-    where there is no support.
-
-    Where tau_em_grid is infinite (no pair production, so the suppression factor is 1 at every distance), the
-    integral is exactly pop.spatial_integral_no_spread's (fast, spline-based) result, which is used directly
-    instead of the quadrature below; only the cells with a finite tau_em_grid (where the coupling actually
-    suppresses the signal) need it. For a small eps, where few or no cells reach the pair-production threshold,
-    this makes spatial_integral_kinetic_mixing about as fast as the ordinary (no-coupling) spatial integral.
-    """
-    d_min, d_max = pop.spatial_distance_range_kpc
-    d_lo = np.clip(lim["d_lo"], d_min, d_max)
-    d_hi = np.clip(lim["d_hi"], d_min, d_max)
-    d_h_grid = lim["d_h"]
-    tgw = clouds.tgw
-    valid = clouds.valid
-
-    no_suppression = valid & np.isinf(tau_em_grid)
-    S = np.where(no_suppression[:, :, None], pop.spatial_integral_no_spread(d_lo, d_hi).sum(axis=-1), 0.0)
-
-    xd, wd = np.polynomial.legendre.leggauss(N_D)
-    xa, wa = np.polynomial.legendre.leggauss(N_ALPHA)
-    v = 0.5 * (xd + 1.0)
-    r = r_obs_kpc
-
-    cells = valid & np.isfinite(tau_em_grid)
-    for i, j in np.argwhere(cells):
-        i_h, i_int = np.nonzero(d_hi[i, j] > d_lo[i, j])                 # (h, interval) pairs with support
-        a, b = d_lo[i, j][i_h, i_int], d_hi[i, j][i_h, i_int]
-        if len(a) == 0:
-            continue
-        # same splitting of the intervals as spatial_integral_velocity, to remove the non-smoothness at d = r_obs
-        k = np.arange(np.floor(np.log(a.min() / r) / np.log(D_RATIO)), np.ceil(np.log(b.max() / r) / np.log(D_RATIO)) + 1)
-        edges = r * D_RATIO**k
-        pts = [np.concatenate([[lo_i], edges[(edges > lo_i) & (edges < hi_i)], [hi_i]]) for lo_i, hi_i in zip(a, b)]
-        lo = np.concatenate([x[:-1] for x in pts])
-        hi = np.concatenate([x[1:] for x in pts])
-        ih_all = np.repeat(i_h, [len(x) - 1 for x in pts])
-        for start in range(0, len(lo), _CHUNK):
-            pa, pb, ih = lo[start:start + _CHUNK], hi[start:start + _CHUNK], ih_all[start:start + _CHUNK]
-            L = (pb - pa)[:, None]
-            d_lin = pa[:, None] + L * v
-            d = np.where((pa == r)[:, None], pa[:, None] + L * v**2,
-                         np.where((pb == r)[:, None], pb[:, None] - L * v**2, d_lin))   # (P, N_D) [kpc]
-            jac = np.where((pa == r)[:, None] | (pb == r)[:, None], 2.0 * v, 1.0)
-            w_d = 0.5 * wd * L * jac / pop.r_d_kpc                                    # weights of the integral over d / r_d
-
-            # alpha in [0, pi], split where rho is smallest (alpha -> pi) for the d close to r_obs
-            width = np.minimum(1.0, 10.0 * np.abs(d - r) / np.sqrt(d * r) + 1e-9)    # (P, N_D)
-            a_split = np.pi - width
-            alpha = np.concatenate([0.5 * a_split[..., None] * (xa + 1.0),
-                                    a_split[..., None] + 0.5 * width[..., None] * (xa + 1.0)], axis=-1)   # (P, N_D, 2 N_ALPHA)
-            w_alpha = np.concatenate([0.5 * a_split[..., None] * wa, 0.5 * width[..., None] * wa], axis=-1)
-
-            rho = np.sqrt(np.maximum(r**2 + d[..., None]**2 + 2.0 * r * d[..., None] * np.cos(alpha), 1e-30))   # (P, N_D, 2 N_ALPHA)
-            with np.errstate(divide="ignore"):
-                suppress = 1.0 / (1.0 + (d_h_grid[i, j][ih][:, None] * tgw[i, j]) / (d * tau_em_grid[i, j]))     # (P, N_D)
-            integrand = np.exp(-rho / pop.r_d_kpc) * suppress[..., None]                 # (P, N_D, 2 N_ALPHA)
-            np.add.at(S[i, j], ih, np.einsum("pda,pd,pda->p", integrand, w_d, w_alpha))
-    return S
 
 
 # %% 1D distribution
@@ -224,13 +142,19 @@ def strain_distribution_kinetic_mixing(pop, clouds, h, eps, fgw_dot_max=None, su
     age = 0.5 * (pop.age_min + pop.age_max)
     weights = pop.mass_spin_weights(clouds) * pop.age_pdf(age) * in_block
 
-    # distance limits WITHOUT t_lambda: the kinetic-mixing suppression is applied inside the spatial integral instead
-    lim = clouds.distance_limits(h, pop.age_min, pop.age_max, fgw_dot_max=fgw_dot_max)
-    d_h_tilde = np.where(valid[:, :, None], lim["d_h"], 0.0) / pop.r_d_kpc
-
     dn_dlogh = []
     for tau_i in tau_values:
-        S = spatial_integral_kinetic_mixing(pop, clouds, lim, tau_i)          # (n_M, n_chi, n_h)
+        # distance limits with the cloud evolution of this coupling (no t_lambda: the suppression is in the integral)
+        lim = clouds.distance_limits(h, pop.age_min, pop.age_max, fgw_dot_max=fgw_dot_max, tau_em=tau_i)
+        d_h_tilde = np.where(valid[:, :, None], lim["d_h"], 0.0) / pop.r_d_kpc
+
+        # spatial integral over the (up to two) distance intervals, (n_M, n_chi, n_h), with the weight
+        # 1 / (1 + d_h tau_GW / (d tau_EM)) = d / (d + a): a = 0 (as without coupling) where tau_EM is infinite, and the
+        # clouds where tau_EM is undefined (NaN) do not contribute
+        usable = valid & ~np.isnan(tau_i)
+        a = d_h_tilde * np.where(usable, clouds.tgw / tau_i, 0.0)[:, :, None]
+        S = pop.spatial_integral_kinetic_mixing(lim["d_lo"], lim["d_hi"], a[..., None]).sum(axis=-1)
+        S = np.where(usable[:, :, None], S, 0.0)
         dn_dlogh.append(pop.n_total / np.pi * np.sum(weights[:, :, None] * d_h_tilde * tgw * S, axis=(0, 1)))
 
     nu0 = clouds.mu_eV / (np.pi * hbar_eV_s)

@@ -58,7 +58,7 @@ def frequency_range(pop, clouds, lim):
 
 
 # %% Spatial integral
-def spatial_integral_velocity(pop, clouds, lim, freq):
+def spatial_integral_velocity(pop, clouds, lim, freq, k=None):
     """
     Spatial integral with the velocity (frequency) spread, for every cloud, strain and frequency [1/Hz]:
 
@@ -72,13 +72,19 @@ def spatial_integral_velocity(pop, clouds, lim, freq):
     (d_h / d = 1 + t / tau_GW); the velocity is v_los = c (nu / nu_e - 1) and c / nu_e is the Jacobian of the
     delta function in the frequency. The mass, spin and age pdfs, tau_GW, d_h and the normalization are not included.
 
+    With k, the integrand is multiplied by the weight 1 / (1 + k d / r_d) (k in units of 1/r_d; 0 for no weight), the
+    time spent per unit distance relative to GW-only depletion, e.g. k = tau_GW / (tau_SG d_h / r_d) for the Auger-balanced
+    m = 2 level (Eq. B20). The frequency mapping nu_e(d) is unchanged, since h fixes M_c / M_c(0) = d / d_h whatever depletes the cloud.
+
     freq : (n_f,) frequencies [Hz]
+    k    : optional (n_M, n_chi, n_h) array (or scalar) of the distance weight; None (the default) for no weight
     Returns an array with shape (n_M, n_chi, n_h, n_f); it is 0 at the invalid (M, chi) pairs.
     """
     freq = np.asarray(freq, dtype=float)
     d_lo, d_hi = _clipped_distances(pop, lim)
     d_h_grid = lim["d_h"]
     S = np.zeros(d_lo.shape[:3] + (len(freq),))
+    k_w = None if k is None else np.broadcast_to(np.asarray(k, dtype=float), d_lo.shape[:3])
     xd, wd = np.polynomial.legendre.leggauss(N_D)
     xa, wa = np.polynomial.legendre.leggauss(N_ALPHA)
     v = 0.5 * (xd + 1.0)
@@ -107,6 +113,8 @@ def spatial_integral_velocity(pop, clouds, lim, freq):
                          np.where((pb == r)[:, None], pb[:, None] - L * v**2, d_lin))   # (P, N_D) [kpc]
             jac = np.where((pa == r)[:, None] | (pb == r)[:, None], 2.0 * v, 1.0)
             w_d = 0.5 * wd * L * jac / pop.r_d_kpc                                    # weights of the integral over d / r_d
+            if k_w is not None:
+                w_d = w_d / (1.0 + k_w[i, j][ih][:, None] * d / pop.r_d_kpc)
 
             # alpha in [0, pi], split where rho is smallest (alpha -> pi) for the d close to r_obs
             width = np.minimum(1.0, 10.0 * np.abs(d - r) / np.sqrt(d * r) + 1e-9)    # (P, N_D)

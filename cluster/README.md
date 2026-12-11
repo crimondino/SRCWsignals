@@ -11,12 +11,14 @@ enough.
 | `run_strain_freq_scan.py` | The scan: the m = 1 superradiant level of a vector boson, zero kinetic mixing, reference BH population, for one slice `[start, end)` of the fixed logarithmically spaced boson-mass grid. |
 | `run_strain_scan_1d.py` | The 1D scan: strain distributions of the m = 1 level of a vector boson for the BH populations in `BH_TYPES`, on the same mass grid; see "1D strain scan" below. |
 | `run_task_1d.sh`, `submit_strain_scan_1d.sub` | HTCondor job wrapper and submit file of the 1D scan. |
+| `run_strain_scan_1d_kinetic_mixing.py` | The 1D scan at finite kinetic mixing (full time evolution, `strain_distribution_kinetic_mixing.py`); see "1D strain scan at finite kinetic mixing" below. |
+| `run_task_1d_km.sh`, `submit_strain_scan_1d_km.sub` | HTCondor job wrapper and submit file of that scan. |
 | `run_task.sh` | HTCondor job wrapper: `cd`s to the EOS copy of this folder (`EOS_DIR`, hardcoded at the top), computes its own mass-index slice from `$(Process)` and `N_TASKS`, then runs `run_strain_freq_scan.py` there. Lives off EOS (e.g. on AFS), together with the `.sub` file — see "Submitting on CERN HTCondor" below. |
 | `submit_strain_freq_scan.sub` | HTCondor submit file: `queue N_TASKS` jobs, one per slice. |
 | `sync_from_dev.sh` | Re-copies the modules and data files below from `../` (`dev/`) into this folder; rerun it (in the repo, not on the cluster) after changing any of them, before copying `cluster/` again. |
 | `requirements.txt` | Python packages needed (`numpy`, `scipy`, `superrad`). |
-| `constants.py`, `bh_mass_spin_distributions.py`, `bh_population.py`, `compute_distance_limits.py`, `superrad_units.py`, `compute_superrad.py`, `superrad_cloud_pop.py`, `strain_freq_distribution.py` | Vendored copies of the `dev/` modules the scan imports. |
-| `data/*.npz` | Vendored copies of the tables these modules need: the disk spatial integral and the vector m = 2, 3 growth-time tables. |
+| `constants.py`, `bh_mass_spin_distributions.py`, `bh_population.py`, `compute_distance_limits.py`, `superrad_units.py`, `compute_superrad.py`, `superrad_cloud_pop.py`, `strain_freq_distribution.py`, `t_lambda_vector.py`, `strain_distribution.py`, `strain_distribution_kinetic_mixing.py` | Vendored copies of the `dev/` modules the scan imports. |
+| `data/*.npz` | Vendored copies of the tables these modules need: the disk spatial integral (without and with the kinetic-mixing weight), the vector m = 2, 3 growth-time tables and the GWTC-5.0 BBH distribution. |
 | `scan_output_2d/vector_m1/` | Default output directory (must exist; the script does not create it). |
 
 ## Setup on the cluster
@@ -72,6 +74,26 @@ Submission, from an AFS folder holding `run_task_1d.sh`, `submit_strain_scan_1d.
 
 ```bash
 condor_submit submit_strain_scan_1d.sub
+```
+
+## 1D strain scan at finite kinetic mixing
+
+50 jobs of 50 masses each, saved in `scan_output_1d_kinetic_mixing/vector_m1/`: one `.npz` per mass, with the same
+file names as the zero-coupling scans, holding all the populations and couplings (content listed at the top of
+`run_strain_scan_1d_kinetic_mixing.py`). Populations: `reference`, `medium spin`, `low spin`, `Default BBH, GWTC-5.0`,
+`spin01`, `spin02`; couplings: 30 values, `np.logspace(-10, -6, 30)`. All the 2500 masses are run. The strain distributions at zero
+coupling needed to rescale the 2d reference are those of the zero-coupling scans. About 10 s per mass in a single
+thread. Quick test, in this folder with the environment active:
+
+```bash
+python3 run_strain_scan_1d_kinetic_mixing.py 0 2 --outdir test_output
+```
+
+Submission, from an AFS folder holding `run_task_1d_km.sh`, `submit_strain_scan_1d_km.sub`, `output/`, `error/` and
+`log/` (`N_TASKS` in `run_task_1d_km.sh` must match the `queue` line of the submit file):
+
+```bash
+condor_submit submit_strain_scan_1d_km.sub
 ```
 
 ## Keeping this folder in sync with dev/
