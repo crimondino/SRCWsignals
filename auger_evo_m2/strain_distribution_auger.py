@@ -32,8 +32,9 @@ M_c^s (the short GW-only stretch before balance, Table III row 3, is neglected),
 balance, the age pdf is flat (evaluated at the midpoint of the age range), and cells without a balanced phase
 (y_end >= 1 or non-finite rates) do not contribute.
 
-This module collects the code of strain_distribution_auger_m2.ipynb, strain_distribution_auger_m2_m1first.ipynb and
-strain_freq_distribution_auger_m2.ipynb, with unchanged numerics. The function docstrings keep the equation numbers of the
+This module collects the code of strain_distribution_auger_m2_m1first.ipynb, strain_freq_distribution_auger_m2.ipynb and
+the earlier strain_distribution_auger_m2.ipynb (2122 from the birth values; removed, it is in the git history), with
+unchanged numerics. The function docstrings keep the equation numbers of the
 earlier notes (CW_superradiance_limits-09-12-26-notes.pdf): B12, B15, B19, B20, B21 there are Eqs. 32, 30, B5-B6, 74, B7
 of the draft.
 
@@ -48,7 +49,10 @@ from pathlib import Path
 try:
     _HERE = Path(__file__).resolve().parent
 except NameError:                                  # interactive window without __file__
-    _HERE = Path.cwd() / "dev" if (Path.cwd() / "dev").is_dir() else Path.cwd()
+    _HERE = next((p for p in (Path.cwd(), Path.cwd() / "auger_evo_m2", Path.cwd() / "dev" / "auger_evo_m2")
+                  if (p / "strain_distribution_auger.py").exists()), Path.cwd())
+# the modules this one imports (bh_population.py, compute_superrad.py, ...) are vendored copies in this same folder
+# (sync_from_dev.sh), so that auger_evo_m2/ is self-contained
 if str(_HERE) not in sys.path:
     sys.path.insert(0, str(_HERE))
 
