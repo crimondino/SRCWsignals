@@ -65,8 +65,8 @@ scan_output_2d/vector_m2_auger/idx<NNNN>_mu<mu>eV.npz
 one file per mass, with the keys of `save_distribution` (read it with `strain_freq_distribution.load_distribution`)
 plus `setup`, `n_valid` and `n_balanced` (the number of 2122 clouds and of those with a balanced phase).
 
-Running it: the steps are in the header of `run_strain_freq_scan_auger.slurm` (copy the folder, create `venv/` once,
-edit the `<-- edit` lines, test one mass, `sbatch run_strain_freq_scan_auger.slurm` from this folder). Locally one mass
+Running it: the steps are in the header of `run_strain_freq_scan_auger.slurm` (copy the folder, edit the `<-- edit`
+lines, activate your Python environment, test one mass, `sbatch run_strain_freq_scan_auger.slurm` from this folder). Locally one mass
 takes 11–80 s and up to ~1.5 GB of memory, so the 2000 masses are ~1 CPU-day in total. Masses already saved are
 skipped, so resubmitting the same array finishes an interrupted scan; `python3 run_strain_freq_scan_auger.py --status`
 lists what is missing.

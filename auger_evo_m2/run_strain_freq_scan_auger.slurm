@@ -18,16 +18,16 @@
 # Setup
 # -----
 #   1. Copy the whole auger_evo_m2/ folder to the cluster (after running ./sync_from_dev.sh in the repo), e.g. to
-#      /gscratch/scrubbed/ech43/auger_evo_m2, and create its environment there once, on a login node:
-#          module load coenv/python/3.11.9
-#          python3 -m venv venv && source venv/bin/activate && pip install -r requirements.txt
+#      /gscratch/scrubbed/ech43/auger_evo_m2.
 #   2. Edit every <-- edit line below. N_TASKS must equal the number of array tasks (--array=0-<N_TASKS - 1>).
-#   3. Test one mass first (on an interactive node: salloc -A stf -p compute -c 1 --mem=4G -t 0:30:00):
-#          source venv/bin/activate && python3 run_strain_freq_scan_auger.py 1000 1001 --outdir scan_output_2d
-#   4. Submit from the auger_evo_m2/ folder (so logs/ resolves there):
+#   3. Activate your Python environment (one with numpy, scipy and superrad; see requirements.txt). The job
+#      inherits it from the shell you submit from, as run_apply_survival_2d.slurm does.
+#   4. Test one mass first (on an interactive node: salloc -A stf -p compute -c 1 --mem=4G -t 0:30:00):
+#          python run_strain_freq_scan_auger.py 1000 1001 --outdir scan_output_2d
+#   5. Submit from the auger_evo_m2/ folder, with the environment active (so logs/ resolves there):
 #          sbatch run_strain_freq_scan_auger.slurm
-#   5. Check progress / find missing masses:
-#          python3 run_strain_freq_scan_auger.py --status --outdir scan_output_2d
+#   6. Check progress / find missing masses:
+#          python run_strain_freq_scan_auger.py --status --outdir scan_output_2d
 #
 # Timing
 # ------
@@ -60,12 +60,13 @@ export OMP_NUM_THREADS=1
 export OPENBLAS_NUM_THREADS=1
 export MKL_NUM_THREADS=1
 
-# Environment
+# Environment -- pick whichever applies to your cluster
 module load coenv/python/3.11.9
-source venv/bin/activate                          # <-- edit if you use conda instead
+# source ~/.bashrc
+# conda activate <ENV_NAME>                # <-- edit
 
 TASK_ID=${SLURM_ARRAY_TASK_ID}
-read -r START END <<< "$(python3 -c "
+read -r START END <<< "$(python -c "
 from run_strain_freq_scan_auger import N_MASS
 n_tasks, task = int('$N_TASKS'), int('$TASK_ID')
 bounds = [round(i * N_MASS / n_tasks) for i in range(n_tasks + 1)]
@@ -78,4 +79,4 @@ if (( START >= END )); then
 fi
 
 echo "Task $TASK_ID on $(hostname): masses [$START, $END) -> $AUGER_DIR/$OUTDIR/vector_m2_auger/"
-python3 run_strain_freq_scan_auger.py "$START" "$END" --outdir "$OUTDIR"
+python run_strain_freq_scan_auger.py "$START" "$END" --outdir "$OUTDIR"
