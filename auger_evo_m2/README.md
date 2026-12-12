@@ -15,6 +15,8 @@ is vendored here, so copying this folder alone, e.g. to a cluster, is enough.
 | `vector_time_evolution.ipynb` | Time evolution of the 1011, 2122, 3233 levels with self-gravity (Sec. II B, Fig. 1 of the draft); source of the Auger coefficients. Saves its figure to `plots/` in this folder. |
 | `run_strain_freq_scan_auger.py` | Cluster scan: the 2D distribution of the Auger 2122 level (after 1011) for a slice of the 2000 boson masses `np.geomspace(1e-13, 5e-12, 2000)`, reference population; `--status` lists the masses still missing. See "2D scan on Hyak" below. |
 | `run_strain_freq_scan_auger.slurm` | SLURM job array (UW Hyak Klone) running that scan in 200 tasks of 10 masses. |
+| `run_strain_scan_1d_auger.py` | Cluster scan: the 1D distribution of the same level on the same mass grid, for one BH population (`--pop`), to rescale the 2D reference to the other populations with `rescale_Nev.py`. See "1D scans on Hyak" below. |
+| `slurm_1d/run_1d_<pop>.slurm` | One SLURM job array per population of the m = 1 N_events plot (`plot_Nev_vs_mass.ipynb`), each in 200 tasks of 10 masses. |
 | `sync_from_dev.sh` | Re-copies the vendored modules and data files below from `../` (`dev/`); rerun it in the repo after changing any of them, before copying this folder again. |
 | `requirements.txt` | Python packages (`numpy`, `scipy`, `superrad`; `matplotlib` and `jupyter` for the notebooks). |
 | `constants.py`, `plot_settings.py`, `superrad_units.py`, `bh_mass_spin_distributions.py`, `bh_population.py`, `t_lambda_scalar.py`, `t_lambda_vector.py`, `compute_distance_limits.py`, `compute_superrad.py`, `superrad_cloud_pop.py`, `strain_distribution.py`, `strain_freq_distribution.py` | Vendored copies of the `dev/` modules. **Do not edit them here**: edit them in `dev/` and rerun `sync_from_dev.sh`. |
@@ -70,3 +72,22 @@ lines, activate your Python environment, test one mass, `sbatch run_strain_freq_
 takes 11–80 s and up to ~1.5 GB of memory, so the 2000 masses are ~1 CPU-day in total. Masses already saved are
 skipped, so resubmitting the same array finishes an interrupted scan; `python3 run_strain_freq_scan_auger.py --status`
 lists what is missing.
+
+## 1D scans on Hyak
+
+`run_strain_scan_1d_auger.py` computes the 1D distribution dn/dlog h of the same 2122-after-1011 level, with the
+masses, strains, (M, χ) grid size, fdot_max and file names of the 2D scan (imported from `run_strain_freq_scan_auger.py`),
+for one BH population at a time: `reference`, `medium_spin`, `low_spin`, `gwtc5_default`, `spin002`, `spin003`,
+`spin005`, `spin01`, `spin02`, `merger_remnants` (the populations of the m = 1 plot of `plot_Nev_vs_mass.ipynb`).
+`rescale_Nev.py` turns them into N_events: it rescales the 2D reference by the ratio of each population's 1D distribution
+to the reference's, so the `reference` scan is needed for all the others.
+
+Output, one folder per population, in the format of `rescale_Nev.load_1d` (a single population per file):
+
+```
+scan_output_1d_<pop>/vector_m2_auger/idx<NNNN>_mu<mu>eV.npz
+```
+
+Running it: `sbatch slurm_1d/run_1d_<pop>.slurm` from this folder, one script per population; the steps are in the
+header of each script. Locally one mass takes ~45 s (~10 s where the population has no 2122 clouds);
+`python run_strain_scan_1d_auger.py --status --pop <pop>` lists what is missing.

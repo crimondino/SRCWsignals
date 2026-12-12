@@ -3,3 +3,4 @@ __pycache__/
 venv/
 logs/
 scan_output_2d/
+scan_output_1d_*/
