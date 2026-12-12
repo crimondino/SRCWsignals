@@ -58,7 +58,7 @@ The three notebooks listed below show complete examples with plots.
 | `t_lambda_scalar.py` | Maximum cloud lifetime allowed by the self-interaction coupling of a scalar boson, as a function of the decay constant `f_a` in units of `G^(-1/2)` (used by `strain_distribution` through `coupling=`). |
 | `precompute_disk_spatial_integral.py` | Writes the table of the spatial integral that `DiskBHPopulation` reads; only needed to regenerate `data/disk_spatial_integral_collapsed.npz`. |
 | `superrad_units.py` | Makes the unit constants of SuperRad consistent (see below); imported by `compute_superrad.py`. |
-| `legacy_galactocentric.py` | The line-of-sight velocity functions in Galactocentric coordinates, kept as a reference (the calculations use observer-centred coordinates). |
+| `../legacy_galactocentric.py` | The line-of-sight velocity functions in Galactocentric coordinates, kept as a reference in the repository root (the calculations use observer-centred coordinates). |
 | `constants.py` | Physical constants and the observer (position, velocity, Galactic escape velocity). |
 | `main.py` | A short tour of the population class. |
 
