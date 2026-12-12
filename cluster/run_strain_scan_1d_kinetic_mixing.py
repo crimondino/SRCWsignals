@@ -51,7 +51,7 @@ from superrad_cloud_pop import SuperRadCloudPop
 
 IDX_FIRST, IDX_END = 0, N_MASS                  # indices of the masses scanned: the whole grid
 BH_TYPES = ("reference", "medium spin", "low spin", "Default BBH, GWTC-5.0", "spin01", "spin02")
-EPS = np.logspace(-10, -6, 30)                  # kinetic-mixing couplings
+EPS = np.geomspace(5e-10, 3e-6, 30)             # kinetic-mixing couplings
 
 
 def compute_mass(pops, mu_eV):

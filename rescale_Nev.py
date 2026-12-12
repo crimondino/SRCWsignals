@@ -132,7 +132,8 @@ def n_events_scan(ref_2d_dir, ref_1d_dir, target_1d_dir, table):
         d = rescaled_distribution(f, Path(ref_1d_dir) / f.name, Path(target_1d_dir) / f.name)
         if bh_types is None:
             bh_types, coupling = d["bh_types"], d["coupling"]
-        elif d["bh_types"] != bh_types or not np.array_equal(d["coupling"], coupling):
+        elif not (d["bh_types"] == bh_types and d["coupling"].shape == coupling.shape
+                  and np.allclose(d["coupling"], coupling, rtol=1e-10, atol=0.0)):   # round-off differs between machines
             raise ValueError(f"the populations or couplings of '{f.name}' differ from those of the other masses")
         mu_eV.append(d["mu_eV"])
         n_events.append(count_events(d["freq"], d["h"], d["dn_dlogh_dnu"], table))

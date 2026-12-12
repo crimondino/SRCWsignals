@@ -81,7 +81,7 @@ condor_submit submit_strain_scan_1d.sub
 50 jobs of 50 masses each, saved in `scan_output_1d_kinetic_mixing/vector_m1/`: one `.npz` per mass, with the same
 file names as the zero-coupling scans, holding all the populations and couplings (content listed at the top of
 `run_strain_scan_1d_kinetic_mixing.py`). Populations: `reference`, `medium spin`, `low spin`, `Default BBH, GWTC-5.0`,
-`spin01`, `spin02`; couplings: 30 values, `np.logspace(-10, -6, 30)`. All the 2500 masses are run. The strain distributions at zero
+`spin01`, `spin02`; couplings: 30 values, `np.geomspace(5e-10, 3e-6, 30)`. All the 2500 masses are run. The strain distributions at zero
 coupling needed to rescale the 2d reference are those of the zero-coupling scans. About 10 s per mass in a single
 thread. Quick test, in this folder with the environment active:
 
