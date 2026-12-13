@@ -13,6 +13,8 @@ enough.
 | `run_task_1d.sh`, `submit_strain_scan_1d.sub` | HTCondor job wrapper and submit file of the 1D scan. |
 | `run_strain_scan_1d_kinetic_mixing.py` | The 1D scan at finite kinetic mixing (full time evolution, `strain_distribution_kinetic_mixing.py`); see "1D strain scan at finite kinetic mixing" below. |
 | `run_task_1d_km.sh`, `submit_strain_scan_1d_km.sub` | HTCondor job wrapper and submit file of that scan. |
+| `run_strain_freq_scan_lvk.py` | The 2D scan of `run_strain_freq_scan.py` with the LVK BH population (GWTC-5.0 default BBH), saved in `scan_output_2d_lvk/`; see "2D scan of the LVK BH population" below. |
+| `run_task_2d_lvk.sh`, `submit_strain_freq_scan_lvk.sub` | HTCondor job wrapper and submit file of that scan. |
 | `run_task.sh` | HTCondor job wrapper: `cd`s to the EOS copy of this folder (`EOS_DIR`, hardcoded at the top), computes its own mass-index slice from `$(Process)` and `N_TASKS`, then runs `run_strain_freq_scan.py` there. Lives off EOS (e.g. on AFS), together with the `.sub` file — see "Submitting on CERN HTCondor" below. |
 | `submit_strain_freq_scan.sub` | HTCondor submit file: `queue N_TASKS` jobs, one per slice. |
 | `sync_from_dev.sh` | Re-copies the modules and data files below from `../` (`dev/`) into this folder; rerun it (in the repo, not on the cluster) after changing any of them, before copying `cluster/` again. |
@@ -101,3 +103,15 @@ condor_submit submit_strain_scan_1d_km.sub
 `dev/` is the source of truth; this folder holds plain copies, not symlinks (so it is a self-contained unit to
 copy elsewhere). If any of the vendored files change, run `./sync_from_dev.sh` from inside the repo and copy
 `cluster/` to the cluster again.
+
+## 2D scan of the LVK BH population
+
+`run_strain_freq_scan_lvk.py`: the m = 1 level at zero kinetic mixing, population `Default BBH, GWTC-5.0`, all 2500 masses,
+with the strains and maximum spin-up rate of the reference scan, saved in `scan_output_2d_lvk/vector_m1/`. It uses 201
+frequencies per mass instead of 50 (the wider frequency range of this population is not resolved with 50). It takes up to
+~20 minutes per mass, much longer than for the reference population, hence 500 jobs of 5 masses (`workday` queue). Submission, from an AFS
+folder holding `run_task_2d_lvk.sh`, `submit_strain_freq_scan_lvk.sub`, `output/`, `error/` and `log/`:
+
+```bash
+condor_submit submit_strain_freq_scan_lvk.sub
+```

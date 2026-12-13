@@ -40,16 +40,18 @@ N_uncut is the count of dndlogh_dnu_uncut; fdot_max_2d is the median of fdot_max
 
 Usage
 -----
-    # reproduces N_vs_f_mass_estimated.py (EAH below 800 Hz, FH at and above):
-    python hpc_data/N_vs_f_mass_from_2d.py \\
+    # EAH below 800 Hz; strongest of EAH high-frequency and FH at and above 800 Hz:
+    python dev/N_vs_f_mass_from_2d.py \\
         hpc_data/spin0/01_spin_bins/2d_spin0_chi05-06 hpc_data/spin0/01_spin_bins/2d_spin0_chi09-10 \\
         --ul data/ULTable_EAH_O3AS1_subBins_noDistSubBins.txt 5 0.05 none 800 \\
+        --ul data/ULTable_EAH_O3ASHi_subBins_noDistSubBins.txt 5 0.05 800 none \\
         --ul data/hf_2201.00697_fig15_FH.txt 1 1.0 800 none \\
         --out-dir some/folder
 
-    # lowest limit of the two tables everywhere they overlap:
-    python hpc_data/N_vs_f_mass_from_2d.py DIST_DIR \\
+    # lowest limit of the three tables everywhere they overlap:
+    python dev/N_vs_f_mass_from_2d.py DIST_DIR \\
         --ul data/ULTable_EAH_O3AS1_subBins_noDistSubBins.txt 5 0.05 \\
+        --ul data/ULTable_EAH_O3ASHi_subBins_noDistSubBins.txt 5 0.05 \\
         --ul data/hf_2201.00697_fig15_FH.txt 1 1.0
 """
 
