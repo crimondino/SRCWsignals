@@ -22,6 +22,9 @@ i.e. 1 / F_dot(t_bar) = tau_GW / (1 + tau_GW d / (tau_SG d_h)), with F_dot = 1/t
    integral g = dH/dd_tilde of DiskBHPopulation (spatial_integral_weighted); the 2D distribution (Eq. 73) uses
    strain_freq_distribution.spatial_integral_velocity(..., k=k) instead.
 6. The distributions (strain_distribution_auger, strain_freq_distribution_auger) and N(>h).
+7. Finite kinetic mixing eps (strain_distribution_auger_kinetic_mixing): the 2122 clouds whose pair-production rate at
+   saturation exceeds alpha mu are disrupted and give no signals (pair_disrupted_m2: the m = 2 condition of
+   t_lambda_vector, with alpha of the BH after the 2122 cloud has grown); the other clouds are unchanged.
 
 The 2122 clouds come either from a plain SuperRadCloudPop(m=2, spin=1), grown from the BH birth values, or from
 SuperRadCloudPopM1First, grown from the BH after 1011 saturation with the times counted from the BH birth (the setup of
@@ -64,6 +67,7 @@ from compute_superrad import (_cloud_quantities, _empty_grids, _get_boson, _get_
 from constants import G_cgs, GMsun_over_c3_s, M_sun, M_sun_eV, c_cgs, c_kpc_s, eV_to_g, hbar_eV_s, r_obs_kpc
 from strain_freq_distribution import N_FREQ, frequency_range, spatial_integral_velocity
 from superrad_cloud_pop import _RESULTS, SuperRadCloudPop, _result
+from t_lambda_vector import Gamma_pair_fn
 
 
 # %% Search settings
@@ -421,6 +425,19 @@ def strain_distribution_auger(pop, clouds, h, aug=None, fgw_dot_max=None, cumula
     if aug is None:
         aug = compute_auger_m2(clouds)
 
+    dn_dlogh = np.sum(_cell_contributions(pop, clouds, h, aug, fgw_dot_max), axis=(0, 1))
+
+    nu0 = clouds.mu_eV / (np.pi * hbar_eV_s)
+    if cumulative is None:
+        return dn_dlogh, nu0
+    n_events = _cumulative(dn_dlogh, h)
+    return (dn_dlogh, n_events, nu0) if cumulative == "both" else (n_events, nu0)
+
+
+def _cell_contributions(pop, clouds, h, aug, fgw_dot_max):
+    """The contribution of each (M, chi) cell to dn/dlog(h) of strain_distribution_auger, shape (n_M, n_chi, n_h): the
+    cells are independent of each other, so the distribution is their sum (strain_distribution_auger), and removing
+    cells (strain_distribution_auger_kinetic_mixing) only drops their terms from the sum."""
     valid = aug["valid"]
     lim = auger_distance_limits(pop, clouds, aug, h, fgw_dot_max=fgw_dot_max)
     tgw = np.where(valid, clouds.tgw, 0.0)[:, :, None]
@@ -431,13 +448,7 @@ def strain_distribution_auger(pop, clouds, h, aug=None, fgw_dot_max=None, cumula
 
     age = 0.5 * (pop.age_min + pop.age_max)
     weights = pop.mass_spin_weights(clouds) * pop.age_pdf(age)
-    dn_dlogh = pop.n_total / np.pi * np.sum(weights[:, :, None] * d_h_tilde * tgw * S, axis=(0, 1))
-
-    nu0 = clouds.mu_eV / (np.pi * hbar_eV_s)
-    if cumulative is None:
-        return dn_dlogh, nu0
-    n_events = _cumulative(dn_dlogh, h)
-    return (dn_dlogh, n_events, nu0) if cumulative == "both" else (n_events, nu0)
+    return pop.n_total / np.pi * (weights[:, :, None] * d_h_tilde * tgw * S)
 
 
 def strain_freq_distribution_auger(pop, clouds, h, aug=None, fgw_dot_max=None, n_freq=N_FREQ):
@@ -466,6 +477,61 @@ def strain_freq_distribution_auger(pop, clouds, h, aug=None, fgw_dot_max=None, n
     weights = pop.mass_spin_weights(clouds) * pop.age_pdf(age)
     dn_dlogh_dnu = pop.n_total / np.pi * np.einsum("ijh,ijhf->hf", weights[:, :, None] * d_h_tilde * tgw, S)
     return dn_dlogh_dnu, freq
+
+
+# %% 7. Kinetic mixing: disruption of the 2122 cloud by pair production
+def pair_disrupted_m2(clouds, aug, eps):
+    """
+    Where the kinetic-mixing coupling eps disrupts the 2122 cloud, so that it gives no signals: the photon-assisted
+    Schwinger pair-production rate of the saturated cloud exceeds alpha mu, Gamma_pair / (alpha mu) >= 1. This is the
+    condition of t_lambda_vector for the m = 2 level (t_lambda = 0 there), at saturation only (no time dependence), with
+    one difference: alpha = G M mu / (hbar c^3) is that of the BH after the 2122 cloud has grown (aug["alpha_f"]: after
+    1011 and 2122 saturation for SuperRadCloudPopM1First), not that of the BH at birth. The number of bosons is that of
+    the saturated 2122 cloud (aug["N_sat"], from clouds.Mc0), as in t_lambda_vector.
+
+    clouds: populated SuperRadCloudPop (m = 2, vector); aug: compute_auger_m2(clouds); eps: scalar or 1D array (>= 0).
+    Returns a bool array (n_M, n_chi) for a scalar eps, (n_eps, n_M, n_chi) for an array: False for eps = 0 and at the
+    cells without a 2122 cloud.
+    """
+    eps_arr = np.asarray(eps, dtype=float)
+    if eps_arr.ndim > 1:
+        raise ValueError("eps must be a single value or a 1D array")
+    if np.any(eps_arr < 0):
+        raise ValueError("eps must not be negative")
+    mu = clouds.mu_eV
+    alpha, N = aug["alpha_f"], aug["N_sat"]
+    ok = clouds.valid & np.isfinite(alpha) & np.isfinite(N) & (alpha > 0)
+    alpha, N = np.where(ok, alpha, 1.0), np.where(ok, N, 0.0)            # placeholders at the cells without a cloud
+    eps_b = eps_arr.reshape(eps_arr.shape + (1, 1))
+    ratio = Gamma_pair_fn(eps_b, mu, alpha, N) / (alpha * mu)           # 0 for eps = 0 (zero field)
+    return ok & (ratio >= 1.0)
+
+
+def strain_distribution_auger_kinetic_mixing(pop, clouds, h, eps, aug=None, fgw_dot_max=None, cumulative=None):
+    """
+    dn/dlog(h) of strain_distribution_auger at the kinetic-mixing couplings eps: the 2122 clouds disrupted by pair
+    production (pair_disrupted_m2) give no signals, the others are unchanged (the coupling has no other effect on them
+    here). eps = 0 is strain_distribution_auger (up to round-off in the order of the sum over the cells).
+
+    eps: a single value or a 1D array of n_eps values; dn_dlogh then has shape (n_h,) or (n_eps, n_h). Returns
+    (dn_dlogh, nu0), (dn_dlogh, N_events, nu0) for cumulative='both' or (N_events, nu0) for 'only'.
+    """
+    if cumulative not in (None, "both", "only"):
+        raise ValueError("cumulative must be None, 'both' or 'only'")
+    h = np.asarray(h, dtype=float)
+    pop.check_grid(clouds)
+    if aug is None:
+        aug = compute_auger_m2(clouds)
+
+    cells = _cell_contributions(pop, clouds, h, aug, fgw_dot_max)          # (n_M, n_chi, n_h), computed once
+    disrupted = pair_disrupted_m2(clouds, aug, eps)                        # (..., n_M, n_chi)
+    dn_dlogh = np.einsum("...ij,ijh->...h", (~disrupted).astype(float), cells)
+
+    nu0 = clouds.mu_eV / (np.pi * hbar_eV_s)
+    if cumulative is None:
+        return dn_dlogh, nu0
+    n_events = _cumulative(dn_dlogh, h)
+    return (dn_dlogh, n_events, nu0) if cumulative == "both" else (n_events, nu0)
 
 
 # %% Auger switched off (for the checks against the GW-only m = 2 code)
