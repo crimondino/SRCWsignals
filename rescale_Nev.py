@@ -85,38 +85,43 @@ def load_1d(path):
     return h, mu_eV, bh_types, coupling, dn
 
 
-def reference_1d(path):
-    """(h, mu_eV, dn_dlogh) of the reference population at zero coupling in a 1d file."""
+def reference_1d(path, ref_type=REF_BH_TYPE):
+    """(h, mu_eV, dn_dlogh) of the population ref_type (that of the 2d scan) at zero coupling in a 1d file."""
     h, mu_eV, bh_types, coupling, dn = load_1d(path)
-    if REF_BH_TYPE not in bh_types or not np.any(coupling == 0.0):
-        raise ValueError(f"'{path}' does not contain the '{REF_BH_TYPE}' population at zero coupling")
-    return h, mu_eV, dn[bh_types.index(REF_BH_TYPE), np.flatnonzero(coupling == 0.0)[0]]
+    if ref_type not in bh_types or not np.any(coupling == 0.0):
+        raise ValueError(f"'{path}' does not contain the '{ref_type}' population at zero coupling")
+    return h, mu_eV, dn[bh_types.index(ref_type), np.flatnonzero(coupling == 0.0)[0]]
 
 
-def rescaled_distribution(path_2d, path_ref_1d, path_target_1d):
+def rescaled_distribution(path_2d, path_ref_1d, path_target_1d, ref_type=REF_BH_TYPE, select=None):
     """
-    The 2d distributions of all the populations and couplings of path_target_1d, for one boson mass.
+    The 2d distributions of all the populations and couplings of path_target_1d, for one boson mass. The 2d scan of
+    path_2d is that of the population ref_type; select (a list of names) restricts the target populations.
     Returns a dict with freq, h, mu_eV, bh_types, coupling, eps (n_pop, n_lambda, n_h),
     dn_dlogh_dnu (n_pop, n_lambda, n_h, n_f) and dn_dlogh_dnu_ref (n_h, n_f).
     """
     with np.load(path_2d) as d:
         freq, h, mu_eV, dist_ref = d["freq"], d["h"], float(d["mu_eV"]), d["dn_dlogh_dnu"]
-    h_ref, mu_ref, dn_ref = reference_1d(path_ref_1d)
+    h_ref, mu_ref, dn_ref = reference_1d(path_ref_1d, ref_type)
     h_t, mu_t, bh_types, coupling, dn_t = load_1d(path_target_1d)
     for other_h, other_mu, path in ((h_ref, mu_ref, path_ref_1d), (h_t, mu_t, path_target_1d)):
         if not (np.array_equal(other_h.shape, h.shape) and np.allclose(other_h, h, rtol=1e-10, atol=0.0)
                 and np.isclose(other_mu, mu_eV, rtol=1e-10, atol=0.0)):
             raise ValueError(f"the strains or the boson mass of '{path}' differ from those of '{path_2d}'")
+    if select is not None:
+        dn_t = dn_t[[bh_types.index(name) for name in select]]
+        bh_types = list(select)
     eps = efficiency(dn_t, dn_ref)
     return dict(freq=freq, h=h, mu_eV=mu_eV, bh_types=bh_types, coupling=coupling, eps=eps,
                 dn_dlogh_dnu=rescale_2d(dist_ref, eps), dn_dlogh_dnu_ref=dist_ref)
 
 
 # %% Mass scan
-def n_events_scan(ref_2d_dir, ref_1d_dir, target_1d_dir, table):
+def n_events_scan(ref_2d_dir, ref_1d_dir, target_1d_dir, table, ref_type=REF_BH_TYPE, select=None):
     """
     N_events of all the masses of ref_2d_dir. Returns a dict with mu_eV (n_mass,), bh_types, coupling,
     N_events (n_pop, n_lambda, n_mass) and N_events_ref (n_mass,), the count of the 2d reference itself.
+    ref_type and select are as in rescaled_distribution.
     """
     files = sorted(Path(ref_2d_dir).glob("*.npz"))
     if not files:
@@ -129,7 +134,7 @@ def n_events_scan(ref_2d_dir, ref_1d_dir, target_1d_dir, table):
 
     mu_eV, n_events, n_ref, bh_types, coupling = [], [], [], None, None
     for k, f in enumerate(files):
-        d = rescaled_distribution(f, Path(ref_1d_dir) / f.name, Path(target_1d_dir) / f.name)
+        d = rescaled_distribution(f, Path(ref_1d_dir) / f.name, Path(target_1d_dir) / f.name, ref_type, select)
         if bh_types is None:
             bh_types, coupling = d["bh_types"], d["coupling"]
         elif not (d["bh_types"] == bh_types and d["coupling"].shape == coupling.shape
