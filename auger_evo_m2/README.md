@@ -17,6 +17,7 @@ is vendored here, so copying this folder alone, e.g. to a cluster, is enough.
 | `run_strain_freq_scan_auger.slurm` | SLURM job array (UW Hyak Klone) running that scan in 200 tasks of 10 masses. |
 | `run_strain_scan_1d_auger.py` | Cluster scan: the 1D distribution of the same level on the same mass grid, for one BH population (`--pop`), to rescale the 2D reference to the other populations with `rescale_Nev.py`. See "1D scans on Hyak" below. |
 | `slurm_1d/run_1d_<pop>.slurm` | One SLURM job array per population of the m = 1 N_events plot (`plot_Nev_vs_mass.ipynb`), each in 200 tasks of 10 masses. |
+| `slurm_1d/run_1d_reference_abs2.slurm` | The `reference` scan with the Auger absorption coefficient `AUGER_ABS_2122_3233` multiplied by 2 (`--abs-factor 2`), into `scan_output_1d_reference_abs2/`. |
 | `run_strain_scan_1d_auger_kinetic_mixing.py` | Cluster scan: the 1D distribution of the same level at finite kinetic mixing ε, for the populations of the m = 1 finite-coupling scan, all in one file per mass. See "Finite kinetic mixing" below. |
 | `slurm_1d/run_1d_kinetic_mixing.slurm` | SLURM job array running that scan in 200 tasks of 10 masses. |
 | `sync_from_dev.sh` | Re-copies the vendored modules and data files below from `../` (`dev/`); rerun it in the repo after changing any of them, before copying this folder again. |
@@ -93,6 +94,11 @@ scan_output_1d_<pop>/vector_m2_auger/idx<NNNN>_mu<mu>eV.npz
 Running it: `sbatch slurm_1d/run_1d_<pop>.slurm` from this folder, one script per population; the steps are in the
 header of each script. Locally one mass takes ~45 s (~10 s where the population has no 2122 clouds);
 `python run_strain_scan_1d_auger.py --status --pop <pop>` lists what is missing.
+
+Variations (same grids and settings, own output folder): `--abs-factor F` multiplies the Auger absorption coefficient
+`AUGER_ABS_2122_3233` (default outdir `scan_output_1d_<pop>_abs<F>`; `slurm_1d/run_1d_reference_abs2.slurm` runs F = 2 for the
+reference), and `--alpha-max A` keeps only the clouds with α_f < A, α_f of the BH after 2122 saturation (default outdir
+`scan_output_1d_<pop>_alphamax<A>`). Each file records `abs_factor`, `auger_abs`, `alpha_max` and `n_alpha_cut`.
 
 ## Finite kinetic mixing (1D scan on Hyak)
 
