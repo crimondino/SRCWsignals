@@ -40,19 +40,11 @@ N_uncut is the count of dndlogh_dnu_uncut; fdot_max_2d is the median of fdot_max
 
 Usage
 -----
-    # EAH below 800 Hz; strongest of EAH high-frequency and FH at and above 800 Hz:
-    python dev/N_vs_f_mass_from_2d.py \\
-        hpc_data/spin0/01_spin_bins/2d_spin0_chi05-06 hpc_data/spin0/01_spin_bins/2d_spin0_chi09-10 \\
-        --ul data/ULTable_EAH_O3AS1_subBins_noDistSubBins.txt 5 0.05 none 800 \\
-        --ul data/ULTable_EAH_O3ASHi_subBins_noDistSubBins.txt 5 0.05 800 none \\
-        --ul data/hf_2201.00697_fig15_FH.txt 1 1.0 800 none \\
-        --out-dir some/folder
+    # Default: strongest of both Einstein@Home tables, FH, SH and O4a PowerFlux.
+    python dev/N_vs_f_mass_from_2d.py DIST_DIR
 
-    # lowest limit of the three tables everywhere they overlap:
-    python dev/N_vs_f_mass_from_2d.py DIST_DIR \\
-        --ul data/ULTable_EAH_O3AS1_subBins_noDistSubBins.txt 5 0.05 \\
-        --ul data/ULTable_EAH_O3ASHi_subBins_noDistSubBins.txt 5 0.05 \\
-        --ul data/hf_2201.00697_fig15_FH.txt 1 1.0
+    # Explicit --ul options replace the defaults, e.g. for PowerFlux alone:
+    python dev/N_vs_f_mass_from_2d.py DIST_DIR --ul dev/data/LVK_strain_UL/uls_powerflux_popave.txt 1 auto 20 2000
 """
 
 import argparse
@@ -68,10 +60,10 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 REPO_ROOT = os.path.normpath(os.path.join(HERE, ".."))
 sys.path.insert(0, REPO_ROOT)
 import dn_dhdf_binned as dhb
+from lvk_limits import UL_SPECS, combine_ul, load_ul
 
 DEFAULT_PATTERN = os.path.join("**", "*.npz")
 REQUIRED_KEYS = ("freq", "h0", "f_GeV", "m_eV", "dndlogh_dnu", "dndlogh_dnu_uncut")
-EDGE_DECIMALS = 6          # bin edges closer than 1e-6 Hz are the same edge
 COLUMNS = ["m_eV", "spin", "f_gw_Hz", "f_GeV", "N_events", "N_uncut", "fdot_max_1d", "fdot_max_2d"]
 
 
@@ -85,27 +77,6 @@ def parse_ul(tokens):
     if not os.path.exists(path):
         raise SystemExit(f"UL table '{path}' not found")
     return path, col, width, fmin, fmax
-
-
-def load_ul(path, col, width, fmin, fmax):
-    """(bin starts, h0_min, widths) of one table, restricted to starts in [fmin, fmax)."""
-    freq, h0 = dhb.load_h0_min_table(path, col=col)
-    widths = dhb.resolve_bin_widths(freq, width)
-    keep = (freq >= fmin) & (freq < fmax)
-    return freq[keep], h0[keep], widths[keep]
-
-
-def combine_ul(tables):
-    """One (starts, h0_min, widths) table: lowest h0_min of all tables on every sub-interval."""
-    edges = np.unique(np.round(np.concatenate([np.concatenate((s, s + w)) for s, _, w in tables]),
-                           EDGE_DECIMALS))
-    mids = 0.5 * (edges[:-1] + edges[1:])
-    h0 = np.full(len(mids), np.inf)
-    for s, h, w in tables:
-        h_t = dhb.lookup_h0_min(mids, s, h, w)
-        h0 = np.where(np.isfinite(h_t), np.minimum(h0, h_t), h0)
-    covered = np.isfinite(h0)
-    return edges[:-1][covered], h0[covered], np.diff(edges)[covered]
 
 
 def count_events(freq, h0, dist, h0_min, starts, widths, n_pad):
@@ -170,8 +141,8 @@ def main():
     p = argparse.ArgumentParser(description=__doc__.split("\n\n")[0],
                                 formatter_class=argparse.RawDescriptionHelpFormatter)
     p.add_argument("dist_dirs", nargs="+", metavar="DIST_DIR", help="folders of per-mass 2d distributions")
-    p.add_argument("--ul", nargs="+", action="append", required=True, metavar="ARG",
-                   help="FILE COL WIDTH [FMIN FMAX]; repeat for each strain upper-limit table")
+    p.add_argument("--ul", nargs="+", action="append", metavar="ARG",
+                   help="FILE COL WIDTH [FMIN FMAX]; repeat to override the five default LVK tables")
     p.add_argument("--pattern", default=DEFAULT_PATTERN,
                    help=f"glob of the npz files inside each DIST_DIR, ** = any depth (default: {DEFAULT_PATTERN})")
     p.add_argument("--out-dir", default=None,
@@ -188,8 +159,8 @@ def main():
         p.error(f"{len(args.dist_dirs)} DIST_DIRs but {len(args.outputs)} --outputs")
 
     tables = []
-    for tokens in args.ul:
-        path, col, width, fmin, fmax = parse_ul(tokens)
+    specs = map(parse_ul, args.ul) if args.ul else UL_SPECS
+    for path, col, width, fmin, fmax in specs:
         t = load_ul(path, col, width, fmin, fmax)
         print(f"UL '{path}' col {col}, width {width}, starts in [{fmin:g}, {fmax:g}): "
               f"{len(t[0])} bins, {t[0].min():g}-{(t[0] + t[2]).max():g} Hz")
