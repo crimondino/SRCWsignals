@@ -17,7 +17,7 @@
 #   logs/scan1d_reference_abs2_<jobid>_<task>.out / .err   per-task log: one line per mass (cloud counts, wall time)
 # A mass already saved is skipped, so a timed-out or failed task can simply be resubmitted; a mass that fails is
 # logged with its traceback, the task goes on, and exits nonzero at the end. OUTDIR is its own folder: never point it at
-# the folder of the original-coefficient scan (scan_output_1d_reference), whose files would be skipped as "done".
+# the folder of the original-coefficient scan (scan_output_1d/vector_m2_pop/reference), whose files would be skipped as "done".
 #
 # Setup
 # -----
@@ -27,13 +27,13 @@
 #   2. Edit every <-- edit line below. N_TASKS must equal the number of array tasks (--array=0-<N_TASKS - 1>).
 #   3. Activate your Python environment; the job inherits it from the shell you submit from.
 #   4. Test one mass first (on an interactive node: salloc -A stf -p compute -c 1 --mem=4G -t 0:30:00):
-#          python run_strain_scan_1d_auger.py 1052 1053 --pop reference --abs-factor 2 --outdir scan_output_1d_reference_abs2
+#          python run_strain_scan_1d_auger.py 1052 1053 --pop reference --abs-factor 2 --outdir scan_output_1d/vector_m2_pop/reference_abs2
 #      The log line should start "reference, abs_factor 2, ..."; locally this mass (7.84e-13 eV) gave N(>h_min) = 3.19e+03
 #      (9.56e+03 with the original coefficient).
 #   5. Submit from the auger_evo_m2/ folder, with the environment active (so logs/ resolves there):
 #          sbatch slurm_1d/run_1d_reference_abs2.slurm
 #   6. Check progress / find missing masses:
-#          python run_strain_scan_1d_auger.py --status --pop reference --abs-factor 2 --outdir scan_output_1d_reference_abs2
+#          python run_strain_scan_1d_auger.py --status --pop reference --abs-factor 2 --outdir scan_output_1d/vector_m2_pop/reference_abs2
 #
 # Timing
 # ------
@@ -58,7 +58,7 @@ AUGER_DIR=/gscratch/scrubbed/ech43/auger_evo_m2   # <-- edit: the cluster copy o
 POP=reference                                     # BH population: a key of POPULATIONS in run_strain_scan_1d_auger.py
 ABS_FACTOR=2                                      # factor multiplying AUGER_ABS_2122_3233 (3.5e-2)
 N_TASKS=200                                       # <-- edit: must match --array=0-<N_TASKS - 1> above
-OUTDIR=scan_output_1d_${POP}_abs${ABS_FACTOR}     # results go to $OUTDIR/vector_m2_auger/
+OUTDIR=scan_output_1d/vector_m2_pop/${POP}_abs${ABS_FACTOR}     # results go to $OUTDIR/
 
 cd "$AUGER_DIR"
 mkdir -p logs "$OUTDIR"
@@ -86,5 +86,5 @@ if (( START >= END )); then
     exit 0
 fi
 
-echo "Task $TASK_ID on $(hostname): $POP, abs_factor $ABS_FACTOR, masses [$START, $END) -> $AUGER_DIR/$OUTDIR/vector_m2_auger/"
+echo "Task $TASK_ID on $(hostname): $POP, abs_factor $ABS_FACTOR, masses [$START, $END) -> $AUGER_DIR/$OUTDIR/"
 python run_strain_scan_1d_auger.py "$START" "$END" --pop "$POP" --abs-factor "$ABS_FACTOR" --outdir "$OUTDIR"

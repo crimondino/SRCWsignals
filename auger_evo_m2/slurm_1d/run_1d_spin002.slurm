@@ -22,11 +22,11 @@
 #   2. Edit every <-- edit line below. N_TASKS must equal the number of array tasks (--array=0-<N_TASKS - 1>).
 #   3. Activate your Python environment; the job inherits it from the shell you submit from.
 #   4. Test one mass first (on an interactive node: salloc -A stf -p compute -c 1 --mem=4G -t 0:30:00):
-#          python run_strain_scan_1d_auger.py 600 601 --pop spin002 --outdir scan_output_1d_spin002
+#          python run_strain_scan_1d_auger.py 600 601 --pop spin002 --outdir scan_output_1d/vector_m2_pop/spin002
 #   5. Submit from the auger_evo_m2/ folder, with the environment active (so logs/ resolves there):
 #          sbatch slurm_1d/run_1d_spin002.slurm
 #   6. Check progress / find missing masses:
-#          python run_strain_scan_1d_auger.py --status --pop spin002 --outdir scan_output_1d_spin002
+#          python run_strain_scan_1d_auger.py --status --pop spin002 --outdir scan_output_1d/vector_m2_pop/spin002
 #
 # Timing
 # ------
@@ -50,7 +50,7 @@ set -euo pipefail
 AUGER_DIR=/gscratch/scrubbed/ech43/auger_evo_m2   # <-- edit: the cluster copy of auger_evo_m2/
 POP=spin002                                         # BH population: a key of POPULATIONS in run_strain_scan_1d_auger.py
 N_TASKS=200                                       # <-- edit: must match --array=0-<N_TASKS - 1> above
-OUTDIR=scan_output_1d_${POP}                      # results go to $OUTDIR/vector_m2_auger/
+OUTDIR=scan_output_1d/vector_m2_pop/${POP}                      # results go to $OUTDIR/
 
 cd "$AUGER_DIR"
 mkdir -p logs "$OUTDIR"
@@ -78,5 +78,5 @@ if (( START >= END )); then
     exit 0
 fi
 
-echo "Task $TASK_ID on $(hostname): $POP, masses [$START, $END) -> $AUGER_DIR/$OUTDIR/vector_m2_auger/"
+echo "Task $TASK_ID on $(hostname): $POP, masses [$START, $END) -> $AUGER_DIR/$OUTDIR/"
 python run_strain_scan_1d_auger.py "$START" "$END" --pop "$POP" --outdir "$OUTDIR"

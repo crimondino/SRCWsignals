@@ -6,12 +6,12 @@ masses and spins).
 Same as run_strain_freq_scan.py (the reference population): same boson masses, strains, numbers of (M, chi) cells and
 maximum spin-up rate, and same file names, but 201 frequencies per mass instead of 50: the signals of this population
 spread over a wider frequency range, which 50 points do not resolve (up to ~25% of the events missed). One job runs the slice [START, END) of the mass grid (END exclusive) in a
-single process and saves one .npz per mass (save_distribution) in <outdir>/vector_m1/; a mass already saved there is
+single process and saves one .npz per mass (save_distribution) in <outdir>/vector_m1_lvk/; a mass already saved there is
 skipped, so a killed job can simply be resubmitted.
 
 Usage
 -----
-    python run_strain_freq_scan_lvk.py 0 50 --outdir scan_output_2d_lvk
+    python run_strain_freq_scan_lvk.py 0 50 --outdir scan_output_2d
 """
 
 # %% Setup
@@ -46,8 +46,8 @@ sfd.N_FREQ = 201     # number of frequencies of the grid (the module's default i
 
 
 def run_scan(start, end, outdir):
-    """Compute and save the distributions of mass_grid()[start:end] (END exclusive) in outdir/vector_m<LEVEL>/."""
-    level_dir = outdir / f"vector_m{LEVEL}"
+    """Compute and save the distributions of mass_grid()[start:end] (END exclusive) in outdir/vector_m<LEVEL>_lvk/."""
+    level_dir = outdir / f"vector_m{LEVEL}_lvk"
     level_dir.mkdir(parents=True, exist_ok=True)
 
     pop = DiskBHPopulation(bh_type=BH_TYPE)
@@ -75,8 +75,8 @@ def main():
                                  formatter_class=argparse.RawDescriptionHelpFormatter)
     p.add_argument("start", type=int, help=f"first index (into the {N_MASS}-mass grid) to run")
     p.add_argument("end", type=int, help="index after the last one to run (Python slice convention)")
-    p.add_argument("--outdir", type=Path, default=_HERE / "scan_output_2d_lvk",
-                   help="output directory (default: ./scan_output_2d_lvk)")
+    p.add_argument("--outdir", type=Path, default=_HERE / "scan_output_2d",
+                   help="output directory (default: ./scan_output_2d)")
     args = p.parse_args()
     if not (0 <= args.start < args.end <= N_MASS):
         p.error(f"need 0 <= start < end <= {N_MASS}, got start={args.start}, end={args.end}")

@@ -10,7 +10,7 @@ are those of the m = 1 plot there; the reference itself is one of them, since th
 distribution. Each population has its own SLURM script in slurm_1d/.
 
 One job runs the contiguous slice START <= idx < END of the N_MASS-mass grid, one mass at a time on one CPU. Each mass is
-saved as its own .npz under <outdir>/vector_m2_auger/ (default outdir: scan_output_1d_<pop>). A mass already saved is
+saved as its own .npz in <outdir>/ (default outdir: scan_output_1d/vector_m2_pop/<pop>). A mass already saved is
 skipped, so a killed job can simply be resubmitted; a mass that fails is reported with its traceback and not saved, the
 job goes on and exits nonzero at the end.
 
@@ -31,18 +31,18 @@ the format rescale_Nev.load_1d reads, plus the Auger cloud counts:
 
 --abs-factor F multiplies the Auger absorption coefficient AUGER_ABS_2122_3233 of strain_distribution_auger (the only place
 it enters is gamma_auger_abs, so tau_SG, tau_b and y_end all follow); the emission coefficient and the 3233 superradiance
-rate are unchanged. With F != 1 the default outdir is scan_output_1d_<pop>_abs<F>, so that the run never lands in (and,
+rate are unchanged. With F != 1 the default outdir is scan_output_1d/vector_m2_pop/<pop>_abs<F>, so that the run never lands in (and,
 since saved masses are skipped, never silently "finishes" on) the folder of the F = 1 scan.
 
 --alpha-max A keeps only the clouds with alpha_f < A, alpha_f = mu M_f of the BH after 2122 saturation (the alpha at which
 the Auger rates are evaluated): the others are dropped from the signal, as pair_disrupted_m2 drops the clouds disrupted at
-finite kinetic mixing. With a cut the default outdir gets _alphamax<A> appended (e.g. scan_output_1d_reference_alphamax0.2).
+finite kinetic mixing. With a cut the default outdir gets _alphamax<A> appended (e.g. scan_output_1d/vector_m2_pop/reference_alphamax0.2).
 
 Usage
 -----
     python run_strain_scan_1d_auger.py 0 10 --pop reference
-    python run_strain_scan_1d_auger.py 0 10 --pop reference --abs-factor 2      # -> scan_output_1d_reference_abs2/
-    python run_strain_scan_1d_auger.py 0 10 --pop reference --alpha-max 0.2     # -> scan_output_1d_reference_alphamax0.2/
+    python run_strain_scan_1d_auger.py 0 10 --pop reference --abs-factor 2      # -> scan_output_1d/vector_m2_pop/reference_abs2/
+    python run_strain_scan_1d_auger.py 0 10 --pop reference --alpha-max 0.2     # -> scan_output_1d/vector_m2_pop/reference_alphamax0.2/
     python run_strain_scan_1d_auger.py --status --pop reference      # how many masses are done, which are missing
 """
 
@@ -65,7 +65,7 @@ import traceback
 import numpy as np
 
 # the grid and settings of the 2d scan, imported so that the two scans cannot drift apart
-from run_strain_freq_scan_auger import (FDOT_MAX, H, LEVEL, N_CHI_EDGES, N_M_EDGES, N_MASS, SPIN, SUBDIR, check_data,
+from run_strain_freq_scan_auger import (FDOT_MAX, H, LEVEL, N_CHI_EDGES, N_M_EDGES, N_MASS, SPIN, check_data,
                                         mass_grid, mass_tag, status)
 
 # --pop key -> DiskBHPopulation bh_type: the populations of the m = 1 N_events plot of plot_Nev_vs_mass.ipynb
@@ -119,20 +119,20 @@ def set_abs_factor(abs_factor):
 
 
 def default_outdir(pop_key, abs_factor, alpha_max=np.inf):
-    """./scan_output_1d_<pop>, with _abs<F> appended when abs_factor F != 1 (e.g. scan_output_1d_reference_abs2) and
-    _alphamax<A> with a finite alpha_max A (e.g. scan_output_1d_reference_alphamax0.2)."""
+    """./scan_output_1d/vector_m2_pop/<pop>, with _abs<F> appended when abs_factor F != 1 (e.g. .../reference_abs2) and
+    _alphamax<A> with a finite alpha_max A (e.g. .../reference_alphamax0.2)."""
     suffix = ("" if abs_factor == 1.0 else f"_abs{abs_factor:g}") + ("" if np.isinf(alpha_max) else f"_alphamax{alpha_max:g}")
-    return _HERE / f"scan_output_1d_{pop_key}{suffix}"
+    return _HERE / "scan_output_1d" / "vector_m2_pop" / f"{pop_key}{suffix}"
 
 
 def run_scan(start, end, pop_key, outdir, abs_factor=1.0, alpha_max=np.inf):
     """Compute and save the distributions of the population pop_key for mass_grid()[start:end] (END exclusive) in
-    outdir/SUBDIR, one mass at a time, with the Auger absorption coefficient multiplied by abs_factor and only the clouds with
+    outdir, one mass at a time, with the Auger absorption coefficient multiplied by abs_factor and only the clouds with
     alpha_f < alpha_max. Returns the number of masses that failed."""
     from bh_population import DiskBHPopulation
 
     check_data()
-    out = outdir / SUBDIR
+    out = outdir
     out.mkdir(parents=True, exist_ok=True)
     pending = [(idx, mu) for idx, mu in zip(range(start, end), mass_grid()[start:end])
                if not (out / (mass_tag(idx, mu) + ".npz")).exists()]
@@ -170,8 +170,8 @@ def main():
     p.add_argument("end", type=int, nargs="?", help="index after the last one to run (Python slice convention)")
     p.add_argument("--pop", required=True, choices=list(POPULATIONS), help="the BH population")
     p.add_argument("--outdir", type=Path, default=None,
-                   help=f"output directory; results go to its {SUBDIR}/ subdirectory (default: ./scan_output_1d_<pop>, "
-                        f"or ./scan_output_1d_<pop>_abs<F> with --abs-factor F != 1)")
+                   help="directory of the results (default: ./scan_output_1d/vector_m2_pop/<pop>, "
+                        "or .../<pop>_abs<F> with --abs-factor F != 1)")
     p.add_argument("--abs-factor", type=float, default=1.0,
                    help="factor multiplying the Auger absorption coefficient AUGER_ABS_2122_3233 (default 1)")
     p.add_argument("--alpha-max", type=float, default=np.inf,
@@ -184,7 +184,7 @@ def main():
         p.error(f"--alpha-max must be positive, got {args.alpha_max}")
     outdir = args.outdir if args.outdir is not None else default_outdir(args.pop, args.abs_factor, args.alpha_max)
     if args.status:
-        status(outdir)
+        status(outdir, subdir="")
         return
     if args.start is None or args.end is None or not (0 <= args.start < args.end <= N_MASS):
         p.error(f"need 0 <= start < end <= {N_MASS}, got start={args.start}, end={args.end}")

@@ -120,9 +120,9 @@ def run_scan(start, end, outdir):
     return n_fail
 
 
-def status(outdir):
-    """Print how many masses of the full grid are saved in outdir/SUBDIR, and the missing indices."""
-    out = outdir / SUBDIR
+def status(outdir, subdir=SUBDIR):
+    """Print how many masses of the full grid are saved in outdir/subdir, and the missing indices."""
+    out = outdir / subdir
     missing = [idx for idx, mu in enumerate(mass_grid()) if not (out / (mass_tag(idx, mu) + ".npz")).exists()]
     print(f"'{out}': {N_MASS - len(missing)}/{N_MASS} masses done")
     if missing:

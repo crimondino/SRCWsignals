@@ -9,7 +9,7 @@ EOS_DIR=/eos/user/c/cmondino/Projects/2026/SRCWsignals/cluster   # <-- edit if t
 cd "$EOS_DIR"
 
 N_TASKS=500                               # <-- must match "queue" in submit_strain_freq_scan_lvk.sub
-OUTDIR=scan_output_2d_lvk
+OUTDIR=scan_output_2d
 TASK_ID=$1
 
 export OMP_NUM_THREADS=1

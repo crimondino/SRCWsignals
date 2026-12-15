@@ -4,7 +4,7 @@ kinetic-mixing coupling, for several BH populations (BH_TYPES).
 
 The full scan covers the same N_MASS logarithmically spaced boson masses as run_strain_freq_scan.py. One job runs the
 masses with indices START <= idx < END. For each mass all the populations are computed and saved together in one .npz
-under <outdir>/vector_m1/; a mass already saved there is skipped, so a killed job can simply be resubmitted.
+in <outdir>/; a mass already saved there is skipped, so a killed job can simply be resubmitted.
 
 Content of each .npz (n_pop = len(BH_TYPES), n_h = len(H)):
     bh_types              (n_pop,) names of the populations, the order of the first axis below
@@ -18,7 +18,7 @@ Content of each .npz (n_pop = len(BH_TYPES), n_h = len(H)):
 
 Usage
 -----
-    python run_strain_scan_1d.py 0 100 --outdir scan_output_1d_spin_low
+    python run_strain_scan_1d.py 0 100 --outdir scan_output_1d/vector_m1_pop/spin_low
 """
 
 # %% Setup
@@ -85,8 +85,8 @@ def compute_mass(pops, mu_eV):
 
 
 def run_scan(start, end, outdir):
-    """Compute and save the distributions of mass_grid()[start:end] (END exclusive) in outdir/vector_m<LEVEL>/."""
-    level_dir = outdir / f"vector_m{LEVEL}"
+    """Compute and save the distributions of mass_grid()[start:end] (END exclusive) in outdir."""
+    level_dir = outdir
     level_dir.mkdir(parents=True, exist_ok=True)
     pops = [DiskBHPopulation(bh_type=name) for name in BH_TYPES]
     mu_grid = mass_grid()
@@ -110,8 +110,8 @@ def main():
                                  formatter_class=argparse.RawDescriptionHelpFormatter)
     p.add_argument("start", type=int, help=f"first index (into the {N_MASS}-mass grid) to run")
     p.add_argument("end", type=int, help="index after the last one to run (Python slice convention)")
-    p.add_argument("--outdir", type=Path, default=_HERE / "scan_output_1d_spin_low",
-                    help="output directory (default: ./scan_output_1d_spin_low)")
+    p.add_argument("--outdir", type=Path, default=_HERE / "scan_output_1d" / "vector_m1_pop" / "spin_low",
+                    help="output directory (default: ./scan_output_1d/vector_m1_pop/spin_low)")
     args = p.parse_args()
     if not (0 <= args.start < args.end <= N_MASS):
         p.error(f"need 0 <= start < end <= {N_MASS}, got start={args.start}, end={args.end}")

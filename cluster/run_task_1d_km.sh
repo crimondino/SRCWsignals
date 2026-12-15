@@ -9,7 +9,7 @@ EOS_DIR=/eos/user/c/cmondino/Projects/2026/SRCWsignals/cluster   # <-- edit if t
 cd "$EOS_DIR"
 
 N_TASKS=50                                # <-- must match the number of jobs queued in submit_strain_scan_1d_km.sub
-OUTDIR=scan_output_1d_kinetic_mixing
+OUTDIR=scan_output_1d
 TASK_ID=$1
 
 export OMP_NUM_THREADS=1

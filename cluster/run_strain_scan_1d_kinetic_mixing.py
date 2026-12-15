@@ -5,7 +5,7 @@ time evolution of the cloud (strain_distribution_kinetic_mixing).
 
 The masses are those of the same N_MASS-point logarithmic grid as run_strain_freq_scan.py and run_strain_scan_1d.py.
 One job runs the masses with indices START <= idx < END. For each mass all the populations and couplings are computed and saved together
-in one .npz under <outdir>/vector_m1/, with the same file names as the zero-coupling scans; a mass already saved there
+in one .npz under <outdir>/vector_m1_kinetic_mixing/, with the same file names as the zero-coupling scans; a mass already saved there
 is skipped, so a killed job can simply be resubmitted.
 
 Content of each .npz (n_pop = len(BH_TYPES), n_eps = len(EPS), n_h = len(H)):
@@ -21,7 +21,7 @@ Content of each .npz (n_pop = len(BH_TYPES), n_eps = len(EPS), n_h = len(H)):
 
 Usage
 -----
-    python run_strain_scan_1d_kinetic_mixing.py 0 2 --outdir scan_output_1d_kinetic_mixing
+    python run_strain_scan_1d_kinetic_mixing.py 0 2 --outdir scan_output_1d
 """
 
 # %% Setup
@@ -75,8 +75,8 @@ def compute_mass(pops, mu_eV):
 
 
 def run_scan(start, end, outdir):
-    """Compute and save the distributions of mass_grid()[start:end] (END exclusive) in outdir/vector_m<LEVEL>/."""
-    level_dir = outdir / f"vector_m{LEVEL}"
+    """Compute and save the distributions of mass_grid()[start:end] (END exclusive) in outdir/vector_m<LEVEL>_kinetic_mixing/."""
+    level_dir = outdir / f"vector_m{LEVEL}_kinetic_mixing"
     level_dir.mkdir(parents=True, exist_ok=True)
     pops = [DiskBHPopulation(bh_type=name) for name in BH_TYPES]
     mu_grid = mass_grid()
@@ -100,8 +100,8 @@ def main():
                                  formatter_class=argparse.RawDescriptionHelpFormatter)
     p.add_argument("start", type=int, help=f"first index (into the {N_MASS}-mass grid) to run, at least {IDX_FIRST}")
     p.add_argument("end", type=int, help=f"index after the last one to run (Python slice convention), at most {IDX_END}")
-    p.add_argument("--outdir", type=Path, default=_HERE / "scan_output_1d_kinetic_mixing",
-                    help="output directory (default: ./scan_output_1d_kinetic_mixing)")
+    p.add_argument("--outdir", type=Path, default=_HERE / "scan_output_1d",
+                    help="output directory (default: ./scan_output_1d)")
     args = p.parse_args()
     if not (IDX_FIRST <= args.start < args.end <= IDX_END):
         p.error(f"need {IDX_FIRST} <= start < end <= {IDX_END}, got start={args.start}, end={args.end}")

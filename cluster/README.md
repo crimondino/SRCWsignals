@@ -13,7 +13,7 @@ enough.
 | `run_task_1d.sh`, `submit_strain_scan_1d.sub` | HTCondor job wrapper and submit file of the 1D scan. |
 | `run_strain_scan_1d_kinetic_mixing.py` | The 1D scan at finite kinetic mixing (full time evolution, `strain_distribution_kinetic_mixing.py`); see "1D strain scan at finite kinetic mixing" below. |
 | `run_task_1d_km.sh`, `submit_strain_scan_1d_km.sub` | HTCondor job wrapper and submit file of that scan. |
-| `run_strain_freq_scan_lvk.py` | The 2D scan of `run_strain_freq_scan.py` with the LVK BH population (GWTC-5.0 default BBH), saved in `scan_output_2d_lvk/`; see "2D scan of the LVK BH population" below. |
+| `run_strain_freq_scan_lvk.py` | The 2D scan of `run_strain_freq_scan.py` with the LVK BH population (GWTC-5.0 default BBH), saved in `scan_output_2d/vector_m1_lvk/`; see "2D scan of the LVK BH population" below. |
 | `run_task_2d_lvk.sh`, `submit_strain_freq_scan_lvk.sub` | HTCondor job wrapper and submit file of that scan. |
 | `run_task.sh` | HTCondor job wrapper: `cd`s to the EOS copy of this folder (`EOS_DIR`, hardcoded at the top), computes its own mass-index slice from `$(Process)` and `N_TASKS`, then runs `run_strain_freq_scan.py` there. Lives off EOS (e.g. on AFS), together with the `.sub` file — see "Submitting on CERN HTCondor" below. |
 | `submit_strain_freq_scan.sub` | HTCondor submit file: `queue N_TASKS` jobs, one per slice. |
@@ -62,10 +62,10 @@ which works fine since the restriction is only on the submit file's own fields, 
 
 ## 1D strain scan
 
-25 jobs of 100 masses each, saved in `scan_output_1d_spin_low/vector_m1/` (one `.npz` per mass with all the populations; the
+25 jobs of 100 masses each, saved in `scan_output_1d/vector_m1_pop/spin_low/` (one `.npz` per mass with all the populations; the
 content is listed at the top of `run_strain_scan_1d.py`). The populations now run are `spin002`, `spin003` and
 `spin005` (maximum spin 0.02, 0.03, 0.05). Earlier runs: `reference`, `medium spin`, `low spin`, `Default BBH, GWTC-5.0`
-in `scan_output_1d/`; `spin01`, `spin02`, `merger remnants` in `scan_output_1d_spin/`. Masses already saved are skipped, so change the output folder (`OUTDIR` in `run_task_1d.sh`) together
+in `scan_output_1d/vector_m1_pop/main/`; `spin01`, `spin02`, `merger remnants` in `scan_output_1d/vector_m1_pop/spin/`. Masses already saved are skipped, so change the output folder (`OUTDIR` in `run_task_1d.sh`) together
 with `BH_TYPES`. Quick test, in this folder with the environment active:
 
 ```bash
@@ -80,7 +80,7 @@ condor_submit submit_strain_scan_1d.sub
 
 ## 1D strain scan at finite kinetic mixing
 
-50 jobs of 50 masses each, saved in `scan_output_1d_kinetic_mixing/vector_m1/`: one `.npz` per mass, with the same
+50 jobs of 50 masses each, saved in `scan_output_1d/vector_m1_kinetic_mixing/`: one `.npz` per mass, with the same
 file names as the zero-coupling scans, holding all the populations and couplings (content listed at the top of
 `run_strain_scan_1d_kinetic_mixing.py`). Populations: `reference`, `medium spin`, `low spin`, `Default BBH, GWTC-5.0`,
 `spin01`, `spin02`; couplings: 30 values, `np.geomspace(5e-10, 3e-6, 30)`. All the 2500 masses are run. The strain distributions at zero
@@ -107,7 +107,7 @@ copy elsewhere). If any of the vendored files change, run `./sync_from_dev.sh` f
 ## 2D scan of the LVK BH population
 
 `run_strain_freq_scan_lvk.py`: the m = 1 level at zero kinetic mixing, population `Default BBH, GWTC-5.0`, all 2500 masses,
-with the strains and maximum spin-up rate of the reference scan, saved in `scan_output_2d_lvk/vector_m1/`. It uses 201
+with the strains and maximum spin-up rate of the reference scan, saved in `scan_output_2d/vector_m1_lvk/`. It uses 201
 frequencies per mass instead of 50 (the wider frequency range of this population is not resolved with 50). It takes up to
 ~20 minutes per mass, much longer than for the reference population, hence 500 jobs of 5 masses (`workday` queue). Submission, from an AFS
 folder holding `run_task_2d_lvk.sh`, `submit_strain_freq_scan_lvk.sub`, `output/`, `error/` and `log/`:

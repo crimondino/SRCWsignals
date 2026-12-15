@@ -12,12 +12,12 @@ is no time dependence.
 It is the m = 2 counterpart of cluster/run_strain_scan_1d_kinetic_mixing.py (m = 1, the same populations), on the grid of
 run_strain_freq_scan_auger.py (masses, strains, (M, chi) grid size, fdot_max and file names, imported from there so the
 scans cannot drift apart). rescale_Nev.n_events_scan turns it into N_events with the 2d reference scan
-(scan_output_2d/vector_m2_auger/) and the zero-coupling 1d reference scan (scan_output_1d_reference/vector_m2_auger/,
+(scan_output_2d/vector_m2_auger/) and the zero-coupling 1d reference scan (scan_output_1d/vector_m2_pop/reference/,
 from run_strain_scan_1d_auger.py --pop reference), as for m = 1.
 
 One job runs the contiguous slice START <= idx < END of the N_MASS-mass grid, one mass at a time on one CPU. For each
-mass all the populations and couplings are computed and saved together in one .npz under <outdir>/vector_m2_auger/
-(default outdir: scan_output_1d_kinetic_mixing). A mass already saved is skipped, so a killed job can simply be
+mass all the populations and couplings are computed and saved together in one .npz under <outdir>/vector_m2_kinetic_mixing/
+(default outdir: scan_output_1d). A mass already saved is skipped, so a killed job can simply be
 resubmitted; a mass that fails is reported with its traceback and not saved, the job goes on and exits nonzero at the end.
 
 Content of each .npz (n_pop = len(BH_TYPES), n_eps = len(EPS), n_h = len(H)), the keys of
@@ -61,9 +61,10 @@ import traceback
 import numpy as np
 
 # the grid and settings of the 2d scan, imported so that the scans cannot drift apart
-from run_strain_freq_scan_auger import (FDOT_MAX, H, LEVEL, N_CHI_EDGES, N_M_EDGES, N_MASS, SPIN, SUBDIR, check_data,
+from run_strain_freq_scan_auger import (FDOT_MAX, H, LEVEL, N_CHI_EDGES, N_M_EDGES, N_MASS, SPIN, check_data,
                                         mass_grid, mass_tag, status)
 
+OUT_SUBDIR = "vector_m2_kinetic_mixing"         # output subdirectory of --outdir
 # the populations of the m = 1 finite-coupling scan (cluster/run_strain_scan_1d_kinetic_mixing.py)
 BH_TYPES = ("reference", "medium spin", "low spin", "Default BBH, GWTC-5.0", "spin01", "spin02")
 # kinetic-mixing couplings, 8 per decade: the pair-production condition disrupts the first clouds at eps ~ 5e-13
@@ -102,12 +103,12 @@ def compute_mass(pops, mu):
 
 
 def run_scan(start, end, outdir):
-    """Compute and save the distributions for mass_grid()[start:end] (END exclusive) in outdir/SUBDIR, one mass at a
+    """Compute and save the distributions for mass_grid()[start:end] (END exclusive) in outdir/OUT_SUBDIR, one mass at a
     time. Returns the number of masses that failed."""
     from bh_population import DiskBHPopulation
 
     check_data()
-    out = outdir / SUBDIR
+    out = outdir / OUT_SUBDIR
     out.mkdir(parents=True, exist_ok=True)
     pending = [(idx, mu) for idx, mu in zip(range(start, end), mass_grid()[start:end])
                if not (out / (mass_tag(idx, mu) + ".npz")).exists()]
@@ -143,13 +144,13 @@ def main():
                                 formatter_class=argparse.RawDescriptionHelpFormatter)
     p.add_argument("start", type=int, nargs="?", help=f"first index (into the {N_MASS}-mass grid) to run")
     p.add_argument("end", type=int, nargs="?", help="index after the last one to run (Python slice convention)")
-    p.add_argument("--outdir", type=Path, default=_HERE / "scan_output_1d_kinetic_mixing",
-                   help=f"output directory; results go to its {SUBDIR}/ subdirectory "
-                        f"(default: ./scan_output_1d_kinetic_mixing)")
+    p.add_argument("--outdir", type=Path, default=_HERE / "scan_output_1d",
+                   help=f"output directory; results go to its {OUT_SUBDIR}/ subdirectory "
+                        f"(default: ./scan_output_1d)")
     p.add_argument("--status", action="store_true", help="only report which masses are done")
     args = p.parse_args()
     if args.status:
-        status(args.outdir)
+        status(args.outdir, subdir=OUT_SUBDIR)
         return
     if args.start is None or args.end is None or not (0 <= args.start < args.end <= N_MASS):
         p.error(f"need 0 <= start < end <= {N_MASS}, got start={args.start}, end={args.end}")
