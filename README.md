@@ -88,7 +88,7 @@ The notebooks listed below show complete examples with plots.
 | `strain_distribution.py` | `strain_distribution`: the 1D strain distribution, from GW emission alone (no coupling). |
 | `strain_distribution_kinetic_mixing.py` | `strain_distribution_kinetic_mixing`: the 1D distribution of a vector boson with the kinetic-mixing coupling `ε` included directly in the spatial integral (table `data/disk_spatial_integral_kinetic_mixing.npz`). |
 | `strain_freq_distribution.py` | `strain_freq_distribution`: the 2D distribution; `strain_freq_distribution_scan` runs a series of boson masses in parallel; `save_distribution` / `load_distribution` write and read the results (`.npz`). |
-| `strain_distribution_auger.py` | The `m = 2` (2122) level of a vector boson in its self-gravity ("Auger") balanced phase with the 3233 level: the 2122 clouds grown after 1011 saturation (`SuperRadCloudPopM1First`), the balance timescales (`compute_auger_m2`), the 1D (`strain_distribution_auger`) and 2D (`strain_freq_distribution_auger`) distributions, and the 1D distribution at finite kinetic mixing (`strain_distribution_auger_kinetic_mixing`). Run it directly for a quick self-check. |
+| `strain_distribution_auger.py` | The `m = 2` (2122) level of a vector boson in its self-gravity equilibrium phase with the 3233 level: the 2122 clouds grown after 1011 saturation (`SuperRadCloudPopM1First`), the balance timescales (`compute_auger_m2`), the 1D (`strain_distribution_auger`) and 2D (`strain_freq_distribution_auger`) distributions, and the 1D distribution at finite kinetic mixing (`strain_distribution_auger_kinetic_mixing`). Run it directly for a quick self-check. |
 | `strain_upper_limits.py` | The strongest strain upper limit of the CW searches (files in `data/LVK_strain_UL`) in the frequency bin of a given GW frequency. |
 | `lvk_limits.py` | The population-averaged strain upper limits used for the event counts (`UL_SPECS`), read with `load_ul` and merged into one table with `combine_ul`. |
 | `dn_dhdf_binned.py` | Look-up of an upper limit at the frequencies of a 2D distribution (`lookup_h0_min`) and the integral of the distribution above it (`integrate_over_h0_variable`). |
@@ -105,7 +105,7 @@ The notebooks listed below show complete examples with plots.
 Notebooks, all in `notebook_examples/` (they find the modules, `data/` and `plots/` in the repository root themselves):
 `example_strain_distribution.ipynb` (1D distributions),
 `example_strain_freq_distribution.ipynb` (2D distributions), `example_disk_thickness.ipynb` (1D distributions for a disk of finite thickness),
-`vector_time_evolution.ipynb` (time evolution of the 1011, 2122 and 3233 levels with self-gravity, the source of the Auger coefficients) and
+`vector_time_evolution.ipynb` (time evolution of the 1011, 2122 and 3233 levels with self-gravity, the source of the self-gravity coefficients) and
 `plot_Nev_vs_mass.ipynb` (N_events as a function of the boson mass, and in the plane of the boson mass and the kinetic mixing, from the scans).
 They save their figures in `plots/`.
 
