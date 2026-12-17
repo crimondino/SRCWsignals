@@ -1,0 +1,8 @@
+# Packages for the notebooks of this folder, on top of ../requirements.txt. They also need the files of the LVK
+# population data release, which are not included in the repository.
+popsummary
+h5py
+# only for the notebooks of figure_scripts/
+bilby
+corner
+tqdm

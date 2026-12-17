@@ -131,7 +131,7 @@ which has `4e4`. These are the defaults, set in `bh_mass_spin_distributions.py` 
 
 `'Default BBH, GWTC-5.0'` uses the mass and spin distributions of a single BH from the Default BBH model of the LVK GWTC-5.0 population analysis (central values at `z = 0`,
 independent mass and spin), tabulated in `data/LVK_BH_population/gwtc5_default_bbh_mass_spin.npz`. The notebook `LVK_BH_population/reproduce_lvk_central_values.ipynb`
-derives this file from the public popsummary files of the release (not included here).
+derives this file from the public popsummary files of the release (not included here); the packages that the notebooks of that folder need are in `LVK_BH_population/requirements.txt`.
 
 `'Isolated Peak, GWTC-5.0'` is the single-BH distribution of the Isolated Peak model of the same analysis (a mixture of the ~10 M☉ peak and the continuum, central values), tabulated as a joint
 distribution `f(M, χ)` on a grid in `data/LVK_BH_population/gwtc5_isolated_peak_mass_spin.npz`, derived in the same notebook. Unlike the other types the mass and the spin are **correlated** (the two
