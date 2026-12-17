@@ -13,7 +13,7 @@ The physical model, the equations and the results are described in the accompany
 
 If you use this code or the data of the Zenodo record, please cite our paper:
 
-> Masha Baryakhtar, Ella Henry and Cristina Mondino, *Constraints on dark photons from continuous wave superradiance searches*.
+> *Constraints on dark photons from continuous wave superradiance searches*, Masha Baryakhtar, Ella Henry and Cristina Mondino. 
 
 ```bibtex
 % BibTeX entry to be added once the paper is available
@@ -21,7 +21,7 @@ If you use this code or the data of the Zenodo record, please cite our paper:
 
 ## Requirements
 
-- Python 3 with `numpy`, `scipy` and `matplotlib`
+- Python 3 with `numpy`, `scipy` and `matplotlib` (`pip install -r requirements.txt`)
 - [`superrad`](https://pypi.org/project/superrad/) for the cloud and waveform model
 - a LaTeX installation, only for the plots (the style in `plot_settings.py` in the repository root uses it)
 
@@ -98,6 +98,9 @@ The three notebooks listed below show complete examples with plots.
 
 Notebooks: `example_strain_distribution.ipynb` (1D distributions), `example_finite_coupling.ipynb` (vector bosons with kinetic mixing) and
 `example_strain_freq_distribution.ipynb` (2D distributions).
+
+`mass_scan/` has the scripts that compute the distributions for many boson masses, one file per mass: the scans of the Zenodo record
+(see `mass_scan/README.md`). `auger_evo_m2/` has the code of the `m = 2` level.
 
 `data/` holds the pre-computed spatial integral, the growth-time tables of the `m = 2` and `m = 3` levels (computed with SuperRad over a grid of
 `α` and BH spin) and, as examples, a few saved 2D distributions.

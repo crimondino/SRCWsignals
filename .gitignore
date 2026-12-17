@@ -1,6 +1,9 @@
 # data of the Zenodo record (see "Data" in the README)
 scan_data/
 
+# default output of the mass scans (see mass_scan/README.md)
+mass_scan/scan_output_*/
+
 # Python and Jupyter
 __pycache__/
 *.pyc
