@@ -1,6 +1,6 @@
 """
 2D distribution of the CW signals from a population of BHs with superradiance clouds in strain and frequency,
-in the limit of no non-gravitational coupling (t_lambda = infinity):
+without a kinetic-mixing coupling (GW emission only):
 
     dn_h / (dlog h dnu) = x_disk N_BH / pi  int dM dchi  f_chi f_tau f_M  d_h c tau_GW / nu_0
                           int dd  1 / (1 - Delta_BH - Delta_c(t)) int dalpha exp(-rho)  f_v^sym(v_los(t)),

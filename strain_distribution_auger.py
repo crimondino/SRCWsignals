@@ -23,8 +23,8 @@ i.e. 1 / F_dot(t_bar) = tau_GW / (1 + tau_GW d / (tau_SG d_h)), with F_dot = 1/t
    strain_freq_distribution.spatial_integral_velocity(..., k=k) instead.
 6. The distributions (strain_distribution_auger, strain_freq_distribution_auger) and N(>h).
 7. Finite kinetic mixing eps (strain_distribution_auger_kinetic_mixing): the 2122 clouds whose pair-production rate at
-   saturation exceeds alpha mu are disrupted and give no signals (pair_disrupted_m2: the m = 2 condition of
-   t_lambda_vector, with alpha of the BH after the 2122 cloud has grown); the other clouds are unchanged.
+   saturation exceeds alpha mu are disrupted and give no signals (pair_disrupted_m2: the condition
+   Gamma_pair / (alpha mu) >= 1, with alpha of the BH after the 2122 cloud has grown); the other clouds are unchanged.
 
 The 2122 clouds come either from a plain SuperRadCloudPop(m=2, spin=1), grown from the BH birth values, or from
 SuperRadCloudPopM1First, grown from the BH after 1011 saturation with the times counted from the BH birth (the setup of
@@ -61,7 +61,7 @@ from compute_superrad import (_cloud_quantities, _empty_grids, _get_boson, _get_
 from constants import G_cgs, GMsun_over_c3_s, M_sun, M_sun_eV, c_cgs, c_kpc_s, eV_to_g, hbar_eV_s, r_obs_kpc
 from strain_freq_distribution import N_FREQ, frequency_range, spatial_integral_velocity
 from superrad_cloud_pop import _RESULTS, SuperRadCloudPop, _result
-from t_lambda_vector import Gamma_pair_fn
+from kinetic_mixing import Gamma_pair_fn
 
 
 # %% Search settings
@@ -477,11 +477,10 @@ def strain_freq_distribution_auger(pop, clouds, h, aug=None, fgw_dot_max=None, n
 def pair_disrupted_m2(clouds, aug, eps):
     """
     Where the kinetic-mixing coupling eps disrupts the 2122 cloud, so that it gives no signals: the photon-assisted
-    Schwinger pair-production rate of the saturated cloud exceeds alpha mu, Gamma_pair / (alpha mu) >= 1. This is the
-    condition of t_lambda_vector for the m = 2 level (t_lambda = 0 there), at saturation only (no time dependence), with
-    one difference: alpha = G M mu / (hbar c^3) is that of the BH after the 2122 cloud has grown (aug["alpha_f"]: after
-    1011 and 2122 saturation for SuperRadCloudPopM1First), not that of the BH at birth. The number of bosons is that of
-    the saturated 2122 cloud (aug["N_sat"], from clouds.Mc0), as in t_lambda_vector.
+    Schwinger pair-production rate of the saturated cloud exceeds alpha mu, Gamma_pair / (alpha mu) >= 1, at saturation
+    only (no time dependence). alpha = G M mu / (hbar c^3) is that of the BH after the 2122 cloud has grown
+    (aug["alpha_f"]: after 1011 and 2122 saturation for SuperRadCloudPopM1First), not that of the BH at birth. The
+    number of bosons is that of the saturated 2122 cloud (aug["N_sat"], from clouds.Mc0).
 
     clouds: populated SuperRadCloudPop (m = 2, vector); aug: compute_auger_m2(clouds); eps: scalar or 1D array (>= 0).
     Returns a bool array (n_M, n_chi) for a scalar eps, (n_eps, n_M, n_chi) for an array: False for eps = 0 and at the

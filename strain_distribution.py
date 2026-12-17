@@ -22,20 +22,16 @@ import operator
 import numpy as np
 
 from constants import hbar_eV_s
-from t_lambda_vector import t_lambda_vector
 
 
 # %% 1D distribution
-def strain_distribution(pop, clouds, h, coupling=None, fgw_dot_max=None, sub=None, cumulative=None):
+def strain_distribution(pop, clouds, h, fgw_dot_max=None, sub=None, cumulative=None):
     """
     1D strain distribution dn/dlog(h) of the signals of a populated SuperRadCloudPop `clouds` from the
     BH population `pop` (a DiskBHPopulation), at the strains h. Returns (dn_dlogh, nu0), or with the cumulative
     distribution as described below.
 
     h            : (n_h,) strains
-    coupling     : non-gravitational coupling lambda: None (no coupling), a single value or a list of n_lambda values.
-                   The maximum time t_lambda after saturation allowed by the coupling is computed from lambda. 
-                   For a list of lambdas the distribution is computed for each value and dn_dlogh has shape (n_lambda, n_h), otherwise (n_h,)
     fgw_dot_max  : optional maximum spin-up rate allowed by the search [Hz/s].
     sub          : optional [i_min, i_max, j_min, j_max], the indices (both included) of the first and last bin in
                    mass and in spin; includes the contribution of a sub-set of bins to the total distribution.
@@ -52,23 +48,6 @@ def strain_distribution(pop, clouds, h, coupling=None, fgw_dot_max=None, sub=Non
     pop.check_grid(clouds)
 
     grid = clouds.valid.shape
-
-    # t_lambda on the (M, chi) grid for each coupling, (n_M, n_chi)
-    if coupling is None:
-        t_lambda_values, several = [None], False
-    else:
-        if np.ndim(coupling) > 1:
-            raise ValueError("coupling must be None, a single value or a list of values")
-        if clouds.spin == 1:
-            t_lam = t_lambda_vector(clouds, coupling)
-        else:
-            try:
-                from t_lambda_scalar import t_lambda_scalar
-            except ImportError:
-                raise NotImplementedError("the coupling of a scalar boson is not implemented yet (t_lambda_scalar)") from None
-            t_lam = t_lambda_scalar(clouds, coupling)
-        several = np.ndim(coupling) == 1
-        t_lambda_values = list(t_lam) if several else [t_lam]
 
     # block of (M, chi) bins that contribute
     in_block = np.ones(grid, dtype=bool)
@@ -92,18 +71,15 @@ def strain_distribution(pop, clouds, h, coupling=None, fgw_dot_max=None, sub=Non
     age = 0.5 * (pop.age_min + pop.age_max)
     weights = pop.mass_spin_weights(clouds) * pop.age_pdf(age) * in_block
 
-    dn_dlogh = []
-    for t_lam_i in t_lambda_values:
-        lim = clouds.distance_limits(h, pop.age_min, pop.age_max, t_lambda=t_lam_i, fgw_dot_max=fgw_dot_max)
+    lim = clouds.distance_limits(h, pop.age_min, pop.age_max, fgw_dot_max=fgw_dot_max)
 
-        # spatial integral over the (up to two) distance intervals, (n_M, n_chi, n_h)
-        S = pop.spatial_integral_no_spread(lim["d_lo"], lim["d_hi"]).sum(axis=-1)
+    # spatial integral over the (up to two) distance intervals, (n_M, n_chi, n_h)
+    S = pop.spatial_integral_no_spread(lim["d_lo"], lim["d_hi"]).sum(axis=-1)
 
-        d_h_tilde = np.where(valid[:, :, None], lim["d_h"], 0.0) / pop.r_d_kpc
-        dn_dlogh.append(pop.n_total / np.pi * np.sum(weights[:, :, None] * d_h_tilde * tgw * S, axis=(0, 1)))
+    d_h_tilde = np.where(valid[:, :, None], lim["d_h"], 0.0) / pop.r_d_kpc
+    dn_dlogh = pop.n_total / np.pi * np.sum(weights[:, :, None] * d_h_tilde * tgw * S, axis=(0, 1))
 
     nu0 = clouds.mu_eV / (np.pi * hbar_eV_s)
-    dn_dlogh = np.array(dn_dlogh) if several else dn_dlogh[0]
     if cumulative is None:
         return dn_dlogh, nu0
 

@@ -18,7 +18,7 @@ import numpy as np
 
 from bh_population import R_D_KPC_DEFAULT
 from constants import c_kpc_s
-from t_lambda_vector import Mc_eps_full
+from kinetic_mixing import Mc_eps_full
 
 
 # %% Limits
@@ -105,7 +105,7 @@ def _scatter(values, idx, n_pairs, shape, fill):
     return full.reshape(shape + values.shape[1:])
 
 
-def compute_distance_limits(hrd, tgw, tsr, h, tau_min, tau_max, valid=None, tsr_next=None, t_lambda=None,
+def compute_distance_limits(hrd, tgw, tsr, h, tau_min, tau_max, valid=None, tsr_next=None,
                             fgw_dot=None, fgw_dot_max=None, r_c_kpc=R_D_KPC_DEFAULT, tau_em=None):
     """
     Distance intervals with support on the (M, chi, h) grid.
@@ -114,7 +114,7 @@ def compute_distance_limits(hrd, tgw, tsr, h, tau_min, tau_max, valid=None, tsr_
     time t(d) after saturation at which F(t) = d_h / d. F(t) = 1 + t / tgw for GW emission alone (tau_em None or inf)
     and F(t) = exp(t / tau_em) + (tau_em / tgw) (exp(t / tau_em) - 1) with electromagnetic emission as well, with the
     decay time tau_em [s] (a scalar or an (n_M, n_chi) array; NaN is treated as inf). fgw_dot is the spin-up rate at
-    saturation from GW emission alone. F(t) enters all the limits: the time of the next level or t_lambda (d_min), the
+    saturation from GW emission alone. F(t) enters all the limits: the time of the next level (d_min), the
     spin-up rate (d_max) and the ages of the formation window.
     """
     if not 0.0 <= tau_min < tau_max:
@@ -129,7 +129,7 @@ def compute_distance_limits(hrd, tgw, tsr, h, tau_min, tau_max, valid=None, tsr_
     n_pairs, idx = valid.size, np.flatnonzero(valid)
     hrd, tgw, tsr = (_select(x, idx, grid) for x in (hrd, tgw, tsr))
     h = np.asarray(h, dtype=float)[None, :]
-    tsr_next, t_lambda, fgw_dot, tau_em = (_select(x, idx, grid) for x in (tsr_next, t_lambda, fgw_dot, tau_em))
+    tsr_next, fgw_dot, tau_em = (_select(x, idx, grid) for x in (tsr_next, fgw_dot, tau_em))
 
     d_h = r_c_kpc * hrd / h
 
@@ -142,8 +142,6 @@ def compute_distance_limits(hrd, tgw, tsr, h, tau_min, tau_max, valid=None, tsr_
     t_cut = np.inf
     if tsr_next is not None:
         t_cut = np.minimum(t_cut, tsr_next - tsr)
-    if t_lambda is not None:
-        t_cut = np.minimum(t_cut, t_lambda)
     t_cut = np.maximum(t_cut, 0.0)
     d_min = d_h / (1.0 + t_cut / tgw)                               # d_h / F(t_cut), 0 for an infinite t_cut
     if tau_em is not None:
