@@ -7,14 +7,14 @@ It is the 1d counterpart of run_strain_freq_scan_auger.py: the same boson-mass g
 fdot_max and file names, so that rescale_Nev.py can rescale the 2d reference distribution of that scan to each
 population mass by mass (N_events of the other BH populations, as in plot_Nev_vs_mass.ipynb for m = 1). The populations
 are those of the m = 1 plot there; the reference itself is one of them, since the rescaling divides by its 1d
-distribution. Each population has its own SLURM script in slurm_1d/.
+distribution.
 
 One job runs the contiguous slice START <= idx < END of the N_MASS-mass grid, one mass at a time on one CPU. Each mass is
 saved as its own .npz in <outdir>/ (default outdir: scan_output_1d/vector_m2_pop/<pop>). A mass already saved is
 skipped, so a killed job can simply be resubmitted; a mass that fails is reported with its traceback and not saved, the
 job goes on and exits nonzero at the end.
 
-Content of each .npz: the keys of cluster/run_strain_scan_1d.py, with a single population (n_pop = 1, n_h = len(H)),
+Content of each .npz: the keys of run_strain_scan_1d.py, with a single population (n_pop = 1, n_h = len(H)),
 the format rescale_Nev.load_1d reads, plus the Auger cloud counts:
     bh_types              (1,) name of the population (a DiskBHPopulation bh_type)
     h                     (n_h,) strains
@@ -53,10 +53,12 @@ from pathlib import Path
 try:
     _HERE = Path(__file__).resolve().parent
 except NameError:                                  # interactive window without __file__
-    _HERE = next((p for p in (Path.cwd(), Path.cwd() / "auger_evo_m2", Path.cwd() / "dev" / "auger_evo_m2")
-                  if (p / "strain_distribution_auger.py").exists()), Path.cwd())
+    _HERE = Path.cwd() / "mass_scan" if (Path.cwd() / "mass_scan").is_dir() else Path.cwd()
+_REPO = _HERE.parent
+if str(_REPO) not in sys.path:
+    sys.path.insert(0, str(_REPO))         # the modules of the repository
 if str(_HERE) not in sys.path:
-    sys.path.insert(0, str(_HERE))
+    sys.path.insert(0, str(_HERE))         # the other scripts of this folder
 
 import argparse
 import time

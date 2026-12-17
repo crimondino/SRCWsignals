@@ -9,7 +9,7 @@ whose photon-assisted Schwinger pair-production rate exceeds alpha mu is disrupt
 that of the BH after the 2122 cloud has grown; the other clouds are those of the zero-coupling scan, unchanged. There
 is no time dependence.
 
-It is the m = 2 counterpart of cluster/run_strain_scan_1d_kinetic_mixing.py (m = 1, the same populations), on the grid of
+It is the m = 2 counterpart of run_strain_scan_1d_kinetic_mixing.py (m = 1, the same populations), on the grid of
 run_strain_freq_scan_auger.py (masses, strains, (M, chi) grid size, fdot_max and file names, imported from there so the
 scans cannot drift apart). rescale_Nev.n_events_scan turns it into N_events with the 2d reference scan
 (scan_output_2d/vector_m2_auger/) and the zero-coupling 1d reference scan (scan_output_1d/vector_m2_pop/reference/,
@@ -21,7 +21,7 @@ mass all the populations and couplings are computed and saved together in one .n
 resubmitted; a mass that fails is reported with its traceback and not saved, the job goes on and exits nonzero at the end.
 
 Content of each .npz (n_pop = len(BH_TYPES), n_eps = len(EPS), n_h = len(H)), the keys of
-cluster/run_strain_scan_1d_kinetic_mixing.py, which rescale_Nev.load_1d reads, plus the Auger and pair-production counts:
+run_strain_scan_1d_kinetic_mixing.py, which rescale_Nev.load_1d reads, plus the Auger and pair-production counts:
     bh_types              (n_pop,) names of the populations, the order of the first axis below
     coupling              (n_eps,) kinetic-mixing couplings
     h                     (n_h,) strains
@@ -49,10 +49,12 @@ from pathlib import Path
 try:
     _HERE = Path(__file__).resolve().parent
 except NameError:                                  # interactive window without __file__
-    _HERE = next((p for p in (Path.cwd(), Path.cwd() / "auger_evo_m2", Path.cwd() / "dev" / "auger_evo_m2")
-                  if (p / "strain_distribution_auger.py").exists()), Path.cwd())
+    _HERE = Path.cwd() / "mass_scan" if (Path.cwd() / "mass_scan").is_dir() else Path.cwd()
+_REPO = _HERE.parent
+if str(_REPO) not in sys.path:
+    sys.path.insert(0, str(_REPO))         # the modules of the repository
 if str(_HERE) not in sys.path:
-    sys.path.insert(0, str(_HERE))
+    sys.path.insert(0, str(_HERE))         # the other scripts of this folder
 
 import argparse
 import time
@@ -65,7 +67,7 @@ from run_strain_freq_scan_auger import (FDOT_MAX, H, LEVEL, N_CHI_EDGES, N_M_EDG
                                         mass_grid, mass_tag, status)
 
 OUT_SUBDIR = "vector_m2_kinetic_mixing"         # output subdirectory of --outdir
-# the populations of the m = 1 finite-coupling scan (cluster/run_strain_scan_1d_kinetic_mixing.py)
+# the populations of the m = 1 finite-coupling scan (run_strain_scan_1d_kinetic_mixing.py)
 BH_TYPES = ("reference", "medium spin", "low spin", "Default BBH, GWTC-5.0", "spin01", "spin02")
 # kinetic-mixing couplings, 8 per decade: the pair-production condition disrupts the first clouds at eps ~ 5e-13
 # (mu = 5e-12 eV) to ~ 1e-7 (mu = 1e-13 eV, reference population); none is disrupted at 1e-13 at any mass

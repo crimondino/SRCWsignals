@@ -1,25 +1,25 @@
 """
 1D strain distribution dn/dlog h, and 2D strain-frequency distribution dn/(dlog h dnu), of the CW signals from the 2122
 (m = 2) level of a vector boson in its self-gravity ("Auger") balanced phase with the 3233 level. In the monochromatic
-approximation (Eq. 74 of CW_superradiance_limits-draft-11-12-26.pdf, with App. B 1; Eq. B20 of the earlier notes):
+approximation (Eq. 73, with F_dot(t_bar) of Eq. B9):
 
     dn_h / (dlog h dnu) = delta(nu - nu0) x_disk N_BH / pi  int dM dchi  df_chi/dchi df_M/dM  d_h_tilde tau_GW
                           int_{d0_tilde}^{d1_tilde} dd_tilde  f_tau|_tau_bar / (1 + (tau_GW / tau_SG) d_tilde / d_h_tilde)
                           int_0^pi dalpha  exp(-rho_tilde),
 
-i.e. 1 / F_dot(t_bar) = tau_GW / (1 + tau_GW d / (tau_SG d_h)), with F_dot = 1/tau_GW + 1/(tau_SG F) (Eq. B4). The pieces:
+i.e. 1 / F_dot(t_bar) = tau_GW / (1 + tau_GW d / (tau_SG d_h)), with F_dot = 1/tau_GW + 1/(tau_SG F) (Eq. B6). The pieces:
 
-1. Rates of the 2122-3233 system at the BH after 2122 saturation (Eqs. 18, 19): Auger absorption 2122 + 2122 -> 3233 + BH,
+1. Rates of the 2122-3233 system at the BH after 2122 saturation (Eqs. 19, 21): Auger absorption 2122 + 2122 -> 3233 + BH,
    Auger emission 3233 + 3233 -> 2122 + infinity (leading-order Newtonian coefficients) and the SuperRad (relativistic)
    superradiance rate of 3233.
-2. Balance timescales on the (M, chi) grid (compute_auger_m2): tau_SG = 4 Gamma_em / [3 (Gamma_abs N_s)^2] (Eq. 30), the onset
-   of balance tau_b = tau_SR + ln(1 + N_3^eq) / (Gamma_abs N_s^2) (Eqs. 28, 29) and its end, Gamma_abs N^2 = Gamma_SR^3233
-   (the condition behind Eq. 33), as y_end = M_c(t_end) / M_c^s.
-3. Time evolution in balance (Eqs. B4-B6): t_bar(y) and F_dot(y), with y = d / d_h = M_c / M_c^s = 1 / F.
-4. Distance limits (Eqs. 60-63, B7): the BH-age window with tau_bar = tau_b + t_bar + d / c, the end of balance (d >= y_end d_h)
+2. Balance timescales on the (M, chi) grid (compute_auger_m2): tau_SG = 4 Gamma_em / [3 (Gamma_abs N_s)^2] (Eq. 32), the onset
+   of balance tau_b = tau_SR + ln(1 + N_3^eq) / (Gamma_abs N_s^2) (Eqs. 29-31) and its end, Gamma_abs N^2 = Gamma_SR^3233
+   (the condition behind Eq. 35), as y_end = M_c(t_end) / M_c^s.
+3. Time evolution in balance (Eqs. B6, B7, B9): t_bar(y) and F_dot(y), with y = d / d_h = M_c / M_c^s = 1 / F.
+4. Distance limits (Eqs. 60-63, B10): the BH-age window with tau_bar = tau_b + t_bar + d / c, the end of balance (d >= y_end d_h)
    and the spin-up cut y^2 / tau_GW + y^3 / tau_SG <= fdot_max / (f0 Delta_c^s).
 5. Spatial integral with the weight 1 / (1 + k d_tilde), k = tau_GW / (tau_SG d_h_tilde), from the tabulated angular
-   integral g = dH/dd_tilde of DiskBHPopulation (spatial_integral_weighted); the 2D distribution (Eq. 73) uses
+   integral g = dH/dd_tilde of DiskBHPopulation (spatial_integral_weighted); the 2D distribution (Eq. 72) uses
    strain_freq_distribution.spatial_integral_velocity(..., k=k) instead.
 6. The distributions (strain_distribution_auger, strain_freq_distribution_auger) and N(>h).
 7. Finite kinetic mixing eps (strain_distribution_auger_kinetic_mixing): the 2122 clouds whose pair-production rate at
@@ -28,18 +28,12 @@ i.e. 1 / F_dot(t_bar) = tau_GW / (1 + tau_GW d / (tau_SG d_h)), with F_dot = 1/t
 
 The 2122 clouds come either from a plain SuperRadCloudPop(m=2, spin=1), grown from the BH birth values, or from
 SuperRadCloudPopM1First, grown from the BH after 1011 saturation with the times counted from the BH birth (the setup of
-Sec. II B of the draft). compute_auger_m2 handles both.
+Sec. II B). compute_auger_m2 handles both.
 
-Choices (not fixed by the draft): tau_b includes the Auger delay after saturation, the cloud mass at tau_b is taken to be
+Choices (not fixed by the equations cited above): tau_b includes the Auger delay after saturation, the cloud mass at tau_b is taken to be
 M_c^s (the short GW-only stretch before balance, Table III row 3, is neglected), the latest emission time is the end of
 balance, the age pdf is flat (evaluated at the midpoint of the age range), and cells without a balanced phase
 (y_end >= 1 or non-finite rates) do not contribute.
-
-This module collects the code of strain_distribution_auger_m2.ipynb (2122 after 1011; formerly
-strain_distribution_auger_m2_m1first.ipynb), strain_freq_distribution_auger_m2.ipynb and an earlier notebook with
-2122 grown from the birth values (removed; it is in the git history), with unchanged numerics. The function docstrings keep the equation numbers of the
-earlier notes (CW_superradiance_limits-09-12-26-notes.pdf): B12, B15, B19, B20, B21 there are Eqs. 32, 30, B5-B6, 74, B7
-of the draft.
 
 Units: BH masses in Msun, distances in kpc, times in seconds, frequencies in Hz, boson masses in eV.
 """
@@ -76,7 +70,7 @@ def fgw_dot_max_of(nu0):
     return 1e-12 if nu0 < 800.0 else 2e-12
 
 
-# %% 1. Rates of the 2122-3233 system (Eqs. 18, 19)
+# %% 1. Rates of the 2122-3233 system (Eqs. 19, 21)
 AUGER_ABS_2122_3233 = 3.5e-2
 AUGER_EM_3233_2122 = 5.6e-3
 _PLANCK_MASS_G = np.sqrt(hbar_eV_s * eV_to_g * c_cgs**2 * c_cgs / G_cgs)
@@ -216,7 +210,7 @@ class SuperRadCloudPopM1First(SuperRadCloudPop):
         return f"SuperRadCloudPopM1First(mu_eV={self._mu_eV:.3e})"
 
 
-# %% 2. Balance timescales on the (M, chi) grid (Eqs. 28-30, 33)
+# %% 2. Balance timescales on the (M, chi) grid (Eqs. 29-32, 35)
 def compute_auger_m2(clouds):
     """Auger-balance quantities of the 2122 clouds of `clouds` (a populated SuperRadCloudPop with m = 2, spin = 1:
     a SuperRadCloudPopM1First for the 2122 cloud grown after 1011, or a plain one for the 2122 cloud grown from the birth values)."""
@@ -252,7 +246,7 @@ def compute_auger_m2(clouds):
     return out
 
 
-# %% 3. Time evolution in the balanced phase (Eqs. B4-B6)
+# %% 3. Time evolution in the balanced phase (Eqs. B6, B7, B9)
 def _z_minus_log1p(z):
     """z - log(1 + z) for z >= 0, accurate for small z."""
     z = np.asarray(z, dtype=float)
@@ -262,18 +256,18 @@ def _z_minus_log1p(z):
 
 
 def t_bar(y, tau_gw, tau_sg):
-    """Time since the onset of balance at which M_c / M_c^s = y (Eq. B19, with F = 1/y) [s]."""
+    """Time since the onset of balance at which M_c / M_c^s = y (Eq. B9, with F = 1/y) [s]."""
     with np.errstate(divide="ignore"):
         z = (1.0 / y - 1.0) / (1.0 + tau_gw / tau_sg)
         return tau_gw * z + tau_gw**2 / tau_sg * _z_minus_log1p(z)
 
 
 def F_dot(y, tau_gw, tau_sg):
-    """dF/dt at M_c / M_c^s = y (Eq. B19) [1/s]."""
+    """dF/dt at M_c / M_c^s = y (Eq. B9) [1/s]."""
     return 1.0 / tau_gw + y / tau_sg
 
 
-# %% 4. Distance limits (Eqs. 60-63, B7)
+# %% 4. Distance limits (Eqs. 60-63, B10)
 def _bisect_log(f, lo, hi, n_iter=64):
     """Root of the increasing function f between the positive arrays lo and hi (f(lo) <= 0 <= f(hi)), by bisection in log."""
     a, b = np.log(lo), np.log(hi)
@@ -307,7 +301,7 @@ def _age_roots_balanced(T, tau_b, tau_gw, tau_sg, d_h):
 def compute_distance_limits_balanced(hrd, tgw, tau_sg, tau_b, h, tau_min, tau_max, valid=None, y_end=None,
                                      fgw_dot=None, fgw_dot_max=None, r_c_kpc=2.15):
     """
-    Distance intervals [kpc] with support on the (M, chi, h) grid for the balanced phase (Eqs. B19, B21), in the format of
+    Distance intervals [kpc] with support on the (M, chi, h) grid for the balanced phase (Eqs. B9, B10), in the format of
     compute_distance_limits. tau_sg, tau_b and y_end are (n_M, n_chi) arrays or scalars; tau_sg may be inf (no Auger
     depletion) and y_end = 0 (or None) means that balance does not end.
     """
@@ -405,7 +399,7 @@ def spatial_integral_weighted(pop, lim, k):
     return out.sum(axis=-1)
 
 
-# %% 6. The distributions (Eqs. 74 and 73)
+# %% 6. The distributions (Eqs. 73 and 72)
 def _cumulative(dn_dlogh, h):
     """Number of signals with strain above each h[:-1]: integral of dn/dlog(h) from h to the largest h (as strain_distribution)."""
     area = 0.5 * (dn_dlogh[..., 1:] + dn_dlogh[..., :-1]) * np.diff(np.log(h))
@@ -414,7 +408,7 @@ def _cumulative(dn_dlogh, h):
 
 def strain_distribution_auger(pop, clouds, h, aug=None, fgw_dot_max=None, cumulative=None):
     """
-    dn/dlog(h) of the 2122 signals in the Auger-balanced phase (Eq. B20) of a populated SuperRadCloudPop `clouds` (m = 2,
+    dn/dlog(h) of the 2122 signals in the Auger-balanced phase (Eq. 73) of a populated SuperRadCloudPop `clouds` (m = 2,
     vector) from the BH population `pop`. aug: the output of compute_auger_m2(clouds) (computed if None). Returns
     (dn_dlogh, nu0), (dn_dlogh, N_events, nu0) for cumulative='both' or (N_events, nu0) for 'only'.
     """

@@ -21,7 +21,7 @@ If you use this code or the data of the Zenodo record, please cite our paper:
 
 ## Requirements
 
-- Python 3 with `numpy`, `scipy` and `matplotlib` (`pip install -r requirements.txt`)
+- Python 3 with `numpy`, `scipy` and `matplotlib`, and `jupyterlab` for the notebooks (`pip install -r requirements.txt`)
 - [`superrad`](https://pypi.org/project/superrad/) for the cloud and waveform model
 - a LaTeX installation, only for the plots (the style in `plot_settings.py` in the repository root uses it)
 
@@ -31,8 +31,8 @@ There is nothing to install: the modules in this folder import each other, so ru
 
 The outputs of the cluster scans (the 1D and 2D strain distributions of every boson mass, about 35,000 `.npz` files, 528 MB zipped) are
 not in this repository: they are in the Zenodo record [10.5281/zenodo.25290265](https://doi.org/10.5281/zenodo.25290265), which also describes their format.
-The notebooks that plot them (`example_strain_distribution.ipynb` with `SOURCE = "cluster"`, `example_strain_freq_distribution.ipynb`,
-`plot_Nev_vs_mass.ipynb`) read them from the folder **`scan_data/`** in the root of this repository:
+The notebooks that plot them (`notebook_examples/example_strain_distribution.ipynb` with `SOURCE = "cluster"`,
+`notebook_examples/example_strain_freq_distribution.ipynb`, `notebook_examples/plot_Nev_vs_mass.ipynb`) read them from the folder **`scan_data/`** in the root of this repository:
 
 ```
 SRCWsignals/                 this repository
@@ -74,7 +74,7 @@ dn_dlogh_dnu, freq = strain_freq_distribution(pop, clouds, h, fgw_dot_max=2e-12)
 
 `strain_distribution(..., cumulative="both")` also returns the cumulative number of signals above each `h`.
 `fgw_dot_max` is the maximum frequency drift of the search; leave it out for no cut.
-The three notebooks listed below show complete examples with plots.
+The notebooks listed below show complete examples with plots.
 
 ## Layout
 
@@ -86,23 +86,36 @@ The three notebooks listed below show complete examples with plots.
 | `compute_superrad.py` | The SuperRad calls behind `SuperRadCloudPop`, and the growth time of the next level, which limits the signals of the level below. |
 | `compute_distance_limits.py` | The range of distances from which a signal is observable, from the age of the BHs, the cloud and GW times and the frequency drift. |
 | `strain_distribution.py` | `strain_distribution`: the 1D strain distribution, optionally with a non-gravitational coupling. |
+| `strain_distribution_kinetic_mixing.py` | `strain_distribution_kinetic_mixing`: an alternative 1D distribution of a vector boson, with the kinetic-mixing coupling `ε` included directly in the spatial integral (table `data/disk_spatial_integral_kinetic_mixing.npz`) instead of through the cutoff of `t_lambda_vector.py`. |
 | `strain_freq_distribution.py` | `strain_freq_distribution`: the 2D distribution; `strain_freq_distribution_scan` runs a series of boson masses in parallel; `save_distribution` / `load_distribution` write and read the results (`.npz`). |
+| `strain_distribution_auger.py` | The `m = 2` (2122) level of a vector boson in its self-gravity ("Auger") balanced phase with the 3233 level: the 2122 clouds grown after 1011 saturation (`SuperRadCloudPopM1First`), the balance timescales (`compute_auger_m2`), the 1D (`strain_distribution_auger`) and 2D (`strain_freq_distribution_auger`) distributions, and the 1D distribution at finite kinetic mixing (`strain_distribution_auger_kinetic_mixing`). Run it directly for a quick self-check. |
 | `strain_upper_limits.py` | The strongest strain upper limit of the CW searches (files in `data/LVK_strain_UL`) in the frequency bin of a given GW frequency. |
+| `lvk_limits.py` | The population-averaged strain upper limits used for the event counts (`UL_SPECS`), read with `load_ul` and merged into one table with `combine_ul`. |
+| `dn_dhdf_binned.py` | Look-up of an upper limit at the frequencies of a 2D distribution (`lookup_h0_min`) and the integral of the distribution above it (`integrate_over_h0_variable`). |
+| `rescale_Nev.py` | N_events as a function of the boson mass for any BH population and kinetic-mixing coupling, from the 2D scan of the reference population reweighted with the 1D scans (`n_events_scan`). |
 | `t_lambda_vector.py` | Maximum cloud lifetime allowed by the kinetic-mixing coupling of a vector boson (used by `strain_distribution` through `coupling=`). |
-| `t_lambda_scalar.py` | Maximum cloud lifetime allowed by the self-interaction coupling of a scalar boson, as a function of the decay constant `f_a` in units of `G^(-1/2)` (used by `strain_distribution` through `coupling=`). |
 | `precompute_disk_spatial_integral.py` | Writes the table of the spatial integral that `DiskBHPopulation` reads; only needed to regenerate `data/disk_spatial_integral_collapsed.npz`. |
+| `precompute_disk_spatial_integral_kinetic_mixing.py` | The same for the spatial integral with kinetic mixing of `strain_distribution_kinetic_mixing.py` (`data/disk_spatial_integral_kinetic_mixing.npz`). |
+| `precompute_disk_spatial_integral_thickness.py` | The same for a disk of finite thickness (`data/disk_spatial_integral_thickness.npz`), and `ThickDiskBHPopulation`, the population that reads it. |
 | `superrad_units.py` | Makes the unit constants of SuperRad consistent (see below); imported by `compute_superrad.py`. |
-| `../legacy_galactocentric.py` | The line-of-sight velocity functions in Galactocentric coordinates, kept as a reference in the repository root (the calculations use observer-centred coordinates). |
 | `constants.py` | Physical constants and the observer (position, velocity, Galactic escape velocity). |
+| `data_paths.py` | The location of the data of the Zenodo record, `scan_data/` (see "Data" above). |
+| `plot_settings.py` | The matplotlib style and the figure sizes of the plots. |
 
-Notebooks: `example_strain_distribution.ipynb` (1D distributions), `example_finite_coupling.ipynb` (vector bosons with kinetic mixing) and
-`example_strain_freq_distribution.ipynb` (2D distributions).
+Notebooks, all in `notebook_examples/` (they find the modules, `data/` and `plots/` in the repository root themselves):
+`example_strain_distribution.ipynb` (1D distributions), `example_finite_coupling.ipynb` (vector bosons with kinetic mixing),
+`example_strain_freq_distribution.ipynb` (2D distributions), `example_disk_thickness.ipynb` (1D distributions for a disk of finite thickness),
+`vector_time_evolution.ipynb` (time evolution of the 1011, 2122 and 3233 levels with self-gravity, the source of the Auger coefficients) and
+`plot_Nev_vs_mass.ipynb` (N_events as a function of the boson mass, and in the plane of the boson mass and the kinetic mixing, from the scans).
+They save their figures in `plots/`.
 
 `mass_scan/` has the scripts that compute the distributions for many boson masses, one file per mass: the scans of the Zenodo record
-(see `mass_scan/README.md`). `auger_evo_m2/` has the code of the `m = 2` level.
+(see `mass_scan/README.md`), and those of the `m = 2` level of `strain_distribution_auger.py`.
 
-`data/` holds the pre-computed spatial integral, the growth-time tables of the `m = 2` and `m = 3` levels (computed with SuperRad over a grid of
-`α` and BH spin) and, as examples, a few saved 2D distributions.
+`data/` holds the pre-computed spatial integrals (`disk_spatial_integral_*.npz`: the thin disk, with kinetic mixing and for a disk of finite thickness),
+the growth-time tables of the `m = 2` and `m = 3` levels (computed with SuperRad over a grid of `α` and BH spin), the GWTC-5.0 BH mass and spin distributions
+(`LVK_BH_population/`, see "Population types"), the strain upper limits of the CW searches (`LVK_strain_UL/`), the existing dark-photon limits
+(`dark_photon_limits/`) and, as examples, a few saved 2D distributions (`strain_freq_distribution/`).
 
 ## Population types
 

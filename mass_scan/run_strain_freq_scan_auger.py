@@ -6,7 +6,7 @@ flat spin distribution on [0, 1] (DiskBHPopulation(bh_type="reference")).
 
 The full scan covers N_MASS boson masses mu_eV, logarithmically spaced over [MU_MIN, MU_MAX] eV. One job runs a
 contiguous slice of this grid, given by the two positional indices START and END (END exclusive, as a Python slice):
-splitting the scan into many such jobs (a SLURM job array, see run_strain_freq_scan_auger.slurm) covers the full grid.
+splitting the scan into many such jobs (for example a SLURM job array) covers the full grid.
 
 Every mass in the slice is computed one at a time, in this single process (no multiprocessing: one job, one CPU).
 Each result is saved as its own .npz under <outdir>/vector_m2_auger/, with the keys of save_distribution
@@ -15,8 +15,8 @@ n_balanced). A mass already saved there is skipped, so a job that is killed befo
 can simply be resubmitted. A mass that fails is reported with its traceback and not saved (so a resubmission retries
 it); the job goes on with the next mass and exits nonzero at the end if any mass failed.
 
-This folder (auger_evo_m2/) is self-contained (sync_from_dev.sh vendors the dev/ modules and data/ files), so copying
-it alone to the cluster is enough; see README.md.
+The script imports the modules of the repository (the parent folder of mass_scan/) and reads the tables of its data/;
+see README.md.
 
 Usage
 -----
@@ -31,10 +31,12 @@ from pathlib import Path
 try:
     _HERE = Path(__file__).resolve().parent
 except NameError:                                  # interactive window without __file__
-    _HERE = next((p for p in (Path.cwd(), Path.cwd() / "auger_evo_m2", Path.cwd() / "dev" / "auger_evo_m2")
-                  if (p / "strain_distribution_auger.py").exists()), Path.cwd())
+    _HERE = Path.cwd() / "mass_scan" if (Path.cwd() / "mass_scan").is_dir() else Path.cwd()
+_REPO = _HERE.parent
+if str(_REPO) not in sys.path:
+    sys.path.insert(0, str(_REPO))         # the modules of the repository
 if str(_HERE) not in sys.path:
-    sys.path.insert(0, str(_HERE))
+    sys.path.insert(0, str(_HERE))         # the other scripts of this folder
 
 import argparse
 import time
@@ -45,9 +47,9 @@ import numpy as np
 MU_MIN, MU_MAX, N_MASS = 1e-13, 5e-12, 2000     # full boson-mass grid [eV]: f = mu / (pi hbar) spans ~[48, 2418] Hz
 SPIN, LEVEL = 1, 2                              # vector boson, 2122 level
 BH_TYPE = "reference"                           # Salpeter mass pdf on [5, 20] Msun, flat spin pdf on [0, 1]
-N_M_EDGES, N_CHI_EDGES = 41, 37                 # (M, chi) grid, as in cluster/run_strain_freq_scan.py
+N_M_EDGES, N_CHI_EDGES = 41, 37                 # (M, chi) grid, as in run_strain_freq_scan.py
 H = np.logspace(-26, -22, 40)                   # strains
-FDOT_MAX = 1e-12                                # maximum spin-up rate of the search [Hz/s], at all masses (as in cluster/)
+FDOT_MAX = 1e-12                                # maximum spin-up rate of the search [Hz/s], at all masses (as for m = 1)
 SUBDIR = "vector_m2_auger"                      # output subdirectory of --outdir
 
 # the data tables the modules load; checked before starting, so that a broken copy fails loudly instead of silently
@@ -65,10 +67,9 @@ def mass_tag(idx, mu_eV):
 
 
 def check_data():
-    missing = [f for f in REQUIRED_DATA if not (_HERE / "data" / f).exists()]
+    missing = [f for f in REQUIRED_DATA if not (_REPO / "data" / f).exists()]
     if missing:
-        raise FileNotFoundError(f"missing data files in '{_HERE / 'data'}': {missing}; run sync_from_dev.sh in the repo "
-                                f"and copy the whole auger_evo_m2/ folder")
+        raise FileNotFoundError(f"missing data files in '{_REPO / 'data'}': {missing}")
 
 
 def save_result(path, dn_dlogh_dnu, freq, pop, mu, M_edges, chi_edges, fdot_max, n_valid, n_balanced):

@@ -1,7 +1,0 @@
-__pycache__/
-.ipynb_checkpoints/
-venv/
-logs/
-scan_output_2d/
-scan_output_1d/
-scan_output_1d_*/
