@@ -75,13 +75,15 @@ def compute_mass(pops, mu_eV):
         dn_dlogh.append(dn)
         n_events.append(n)
 
-    # n_total, ages and disk scale length are the same for all the populations
+    # ages and disk scale length are the same for all the populations; n_total is one number, or one per population when they differ
+    n_total = np.array([p.n_total for p in pops])
+    n_total = n_total[0] if np.all(n_total == n_total[0]) else n_total
     return dict(bh_types=np.array(BH_TYPES), h=H, dn_dlogh=np.array(dn_dlogh), N_events=np.array(n_events),
                 mu_eV=mu_eV, nu0=nu0, spin=SPIN, m=LEVEL, fgw_dot_max=FDOT_MAX,
                 m_range=np.array([(p.m_min, p.m_max) for p in pops]),
                 chi_range=np.array([(p.chi_min, p.chi_max) for p in pops]),
                 n_M_edges=N_M_EDGES, n_chi_edges=N_CHI_EDGES,
-                n_total=pops[0].n_total, age_min=pops[0].age_min, age_max=pops[0].age_max, r_d_kpc=pops[0].r_d_kpc)
+                n_total=n_total, age_min=pops[0].age_min, age_max=pops[0].age_max, r_d_kpc=pops[0].r_d_kpc)
 
 
 def run_scan(start, end, outdir):

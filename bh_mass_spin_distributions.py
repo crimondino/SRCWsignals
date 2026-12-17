@@ -299,3 +299,7 @@ BH_POPULATION_TYPES = {
     "spin003":                lambda: Independent(PowerLawMass(5.0, 20.0, SALPETER_INDEX), FlatSpin(0.0, 0.03)),
     "spin005":                lambda: Independent(PowerLawMass(5.0, 20.0, SALPETER_INDEX), FlatSpin(0.0, 0.05)),
 }
+
+# The number of BHs in the disk: 1e8 BHs in the Galaxy x 0.85 in the disk. It is that of every type of population except those of BH_POPULATION_N_TOTAL.
+N_TOTAL_DISK = 1e8 * 0.85
+BH_POPULATION_N_TOTAL = {"merger remnants": 4.0e4}      # type -> its number of BHs, when it is not that of the disk

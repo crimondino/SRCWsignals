@@ -108,17 +108,27 @@ Notebooks: `example_strain_distribution.ipynb` (1D distributions), `example_fini
 ## Population types
 
 `DiskBHPopulation(bh_type=...)` selects the mass and spin distributions of the BHs; the age, spatial and velocity distributions are the same for all the types.
-The first five types have a power-law mass distribution (Salpeter, `dN/dM ∝ M^-2.35`) and a flat spin distribution on the following ranges.
+The types are the keys of `BH_POPULATION_TYPES` in `bh_mass_spin_distributions.py`. The first eleven have a power-law mass distribution (Salpeter, `dN/dM ∝ M^-2.35`)
+and a flat spin distribution on the following ranges; the last two are tabulated.
 
-| `bh_type` | mass range [M☉] | spin range |
+| `bh_type` | mass range [M☉] | spin |
 |---|---|---|
-| `'reference'` (default) | 5–20 | 0–1 |
-| `'medium spin'` | 5–20 | 0–0.5 |
-| `'low spin'` | 5–20 | 0–0.3 |
-| `'high mass'` | 5–30 | 0–1 |
-| `'high mass, medium spin'` | 5–30 | 0–0.5 |
-| `'Default BBH, GWTC-5.0'` | 3–100 | 0–1 |
-| `'Isolated Peak, GWTC-5.0'` | 3–100 | 0–1 |
+| `'reference'` (default) | 5–20 | flat, 0–1 |
+| `'medium spin'` | 5–20 | flat, 0–0.5 |
+| `'low spin'` | 5–20 | flat, 0–0.3 |
+| `'spin02'` | 5–20 | flat, 0–0.2 |
+| `'spin01'` | 5–20 | flat, 0–0.1 |
+| `'spin005'` | 5–20 | flat, 0–0.05 |
+| `'spin003'` | 5–20 | flat, 0–0.03 |
+| `'spin002'` | 5–20 | flat, 0–0.02 |
+| `'merger remnants'` | 5–20 | flat, 0.6–0.8 |
+| `'high mass'` | 5–30 | flat, 0–1 |
+| `'high mass, medium spin'` | 5–30 | flat, 0–0.5 |
+| `'Default BBH, GWTC-5.0'` | 3–100 | tabulated, independent of the mass |
+| `'Isolated Peak, GWTC-5.0'` | 3–100 | tabulated, correlated with the mass |
+
+The number of BHs in the disk, `n_total`, is `1e8 × 0.85 = 8.5e7` (1e8 BHs in the Galaxy, 85% of them in the disk) for every type except `'merger remnants'`, the remnants of BH mergers,
+which has `4e4`. These are the defaults, set in `bh_mass_spin_distributions.py` (`N_TOTAL_DISK`, `BH_POPULATION_N_TOTAL`); `DiskBHPopulation(..., n_total=...)` overrides them.
 
 `'Default BBH, GWTC-5.0'` uses the mass and spin distributions of a single BH from the Default BBH model of the LVK GWTC-5.0 population analysis (central values at `z = 0`,
 independent mass and spin), tabulated in `data/LVK_BH_population/gwtc5_default_bbh_mass_spin.npz`. The notebook `LVK_BH_population/reproduce_lvk_central_values.ipynb`

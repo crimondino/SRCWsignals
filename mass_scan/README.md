@@ -74,8 +74,8 @@ so **change `--outdir` together with `BH_TYPES`**. The published folders of the 
 | `spin/` | `spin01`, `spin02`, `merger remnants` |
 | `spin_low/` (the default `--outdir`, the current `BH_TYPES`) | `spin002`, `spin003`, `spin005` |
 
-The populations are defined in `../bh_mass_spin_distributions.py`. The scan computes every population with the number of BHs of the disk (8.5e7); the
-`merger remnants` of the published files were rescaled afterwards to 4×10⁴ BHs, so a new run of that population differs from them by the factor 4×10⁴ / 8.5×10⁷.
+The populations are defined in `../bh_mass_spin_distributions.py`. Every population is computed with the number of BHs of the disk (8.5e7), except `merger remnants`, which has 4e4 BHs by default
+(see "Population types" in the main README). `n_total` in a file is that number, or one number per population when they differ.
 
 ### Kinetic mixing
 

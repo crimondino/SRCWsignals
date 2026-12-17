@@ -21,7 +21,7 @@ import numpy as np
 from scipy.interpolate import CubicHermiteSpline, CubicSpline, RectBivariateSpline
 
 from constants import Gyr_s, r_obs_kpc, v_phi_obs_kms, v_escape_MW_kms
-from bh_mass_spin_distributions import BH_POPULATION_TYPES
+from bh_mass_spin_distributions import BH_POPULATION_N_TOTAL, BH_POPULATION_TYPES, N_TOTAL_DISK
 
 R_D_KPC_DEFAULT = 2.15          # default disk scale length [kpc]
 _SPATIAL_TABLE = Path(__file__).resolve().parent / "data" / "disk_spatial_integral_collapsed.npz"
@@ -62,10 +62,10 @@ class DiskBHPopulation:
 
     Parameters (all optional; defaults are the fiducial disk model)
     ----------
-    bh_type        : type of the population, a key of BH_POPULATION_TYPES: 'reference' (default), 'medium spin', 'low spin',
-                     'high mass', 'high mass, medium spin', 'Default BBH, GWTC-5.0' or 'Isolated Peak, GWTC-5.0'. It sets the BH mass
-                     and spin ranges and the mass and spin pdfs, with their normalizations
-    n_total        : number of BHs in the disk (default: 1e8 BHs in the Galaxy x 0.85 in the disk)
+    bh_type        : type of the population, a key of BH_POPULATION_TYPES ('reference' by default; see bh_mass_spin_distributions.py for
+                     the list). It sets the BH mass and spin ranges and the mass and spin pdfs, with their normalizations
+    n_total        : number of BHs in the disk (default: that of the type of the population: 1e8 BHs in the Galaxy x 0.85 in the disk, or
+                     the one of BH_POPULATION_N_TOTAL, 4e4 for 'merger remnants')
     age_min, age_max : flat age distribution range [s]
     r_d_kpc        : exponential disk scale length [kpc]
     sigmav_kms     : isotropic Gaussian velocity dispersion of the BHs [km/s]
@@ -73,12 +73,14 @@ class DiskBHPopulation:
 
     def __init__(self,
                  bh_type="reference",
-                 n_total=1e8 * 0.85,
+                 n_total=None,
                  age_min=0.0, age_max=10.0 * Gyr_s,
                  r_d_kpc=R_D_KPC_DEFAULT,
                  sigmav_kms=float(np.sqrt(np.pi / 8.0) * 50.0)):
         if bh_type not in BH_POPULATION_TYPES:
             raise ValueError(f"bh_type must be one of {list(BH_POPULATION_TYPES)}, got {bh_type!r}")
+        if n_total is None:
+            n_total = BH_POPULATION_N_TOTAL.get(bh_type, N_TOTAL_DISK)
         if n_total <= 0:
             raise ValueError(f"n_total must be positive, got {n_total}")
         if not 0 <= age_min < age_max:
