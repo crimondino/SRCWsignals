@@ -154,3 +154,9 @@ The constants `tunit` and `muunit` in `superrad/units.py` are slightly inconsist
 frequencies by 0.13% and the coupling `α` by 0.03%. `superrad_units.py` replaces them by consistent values (`G M☉/c³` and `eV/ħ`) when
 `compute_superrad.py` is imported; SuperRad itself is not modified. The growth-time tables in `data/` were computed with this correction.
 Code that bypasses `compute_superrad.py` and calls SuperRad directly should `import superrad_units` first.
+
+## License
+
+The code is released under the MIT license (see `LICENSE`). Some files come from other sources and keep their original licenses and credit: the notebooks and
+style files in `LVK_BH_population/figure_scripts/` (from the LVK population data release), the strain upper limits in `data/LVK_strain_UL/` and the
+dark-photon limits in `data/dark_photon_limits/`, which are taken from the papers cited in the accompanying paper.
