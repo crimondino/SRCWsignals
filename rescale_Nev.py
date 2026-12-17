@@ -1,15 +1,22 @@
 """
 Functions to get N_events(boson mass) for any BH population and kinetic-mixing coupling, from the 2d strain-frequency
-distribution of the reference population at zero coupling, rescaled with the 1d strain distributions.
+distribution of the reference population at zero coupling, reweighted with the 1d strain distributions.
 
-The 2d distribution of the population theta at the coupling lambda is approximated by
+The relation between the 1d distribution of the population theta at the coupling lambda and the reference one defines
+the strain-dependent weight w:
 
-    dn/(dlog h dnu) (h, nu | lambda, theta) = eps(h | lambda, theta) dn/(dlog h dnu) (h, nu | 0, theta_ref),
+    dn/dlog h (h | lambda, theta) = w(h | lambda, theta) dn/dlog h (h | 0, theta_ref).
 
-    eps(h | lambda, theta) = dn/dlog h (h | lambda, theta) / dn/dlog h (h | 0, theta_ref),
+The 2d distribution is approximated by reweighting the reference one at each strain,
 
-and the events are counted above a table of strain upper limits (starts, h0_min, widths), with the lower edges [Hz],
-the upper limits and the widths [Hz] of its frequency bins. The spread in frequency is the one of the reference.
+    dn/(dlog h dnu) (h, nu | lambda, theta) = w(h | lambda, theta) dn/(dlog h dnu) (h, nu | 0, theta_ref),
+
+which preserves the distribution in frequency at fixed strain, while the distribution in strain varies with lambda and
+theta. The expected number of events is the sum over the frequency bins i of a table of strain upper limits (starts,
+h0_min, widths), with the lower edges [Hz], the upper limits and the widths [Hz] of its bins, of the integral over
+log h above the upper limit of the bin of the weight times the reference 2d distribution integrated over the bin:
+
+    N_ev (lambda, theta) = sum_i int_{log h_UL,i} dlog h  w(h | lambda, theta)  int_bin i dnu  dn/(dlog h dnu) (h, nu | 0, theta_ref).
 
 The inputs are folders with one .npz file per boson mass, matched by file name: the 2d distributions of the reference
 at zero coupling (run_strain_freq_scan.py) and 1d distributions (run_strain_scan_1d.py). A 1d file has the keys h,
@@ -40,18 +47,18 @@ from dn_dhdf_binned import integrate_over_h0_variable, lookup_h0_min
 REF_BH_TYPE = "reference"
 
 
-# %% Rescaling
+# %% Reweighting
 def efficiency(dn_dlogh, dn_dlogh_ref):
     """
-    eps(h) = dn_dlogh / dn_dlogh_ref, with dn_dlogh of shape (..., n_h) (any leading axes, e.g. populations and couplings)
-    and dn_dlogh_ref of shape (n_h,). It is 0 where the reference vanishes, since there is nothing to rescale there.
+    The weight w(h) = dn_dlogh / dn_dlogh_ref, with dn_dlogh of shape (..., n_h) (any leading axes, e.g. populations and
+    couplings) and dn_dlogh_ref of shape (n_h,). It is 0 where the reference vanishes, since there is nothing to reweight there.
     """
     dn_dlogh, ref = np.asarray(dn_dlogh, dtype=float), np.asarray(dn_dlogh_ref, dtype=float)
     return np.divide(dn_dlogh, ref, out=np.zeros(dn_dlogh.shape), where=ref > 0.0)
 
 
 def rescale_2d(dn_dlogh_dnu_ref, eps):
-    """2d distributions (..., n_h, n_f) from the reference one (n_h, n_f) and the efficiencies eps (..., n_h)."""
+    """2d distributions (..., n_h, n_f): the reference one (n_h, n_f) reweighted at each strain with the weights w = eps (..., n_h)."""
     return np.asarray(eps)[..., None] * dn_dlogh_dnu_ref
 
 
@@ -95,9 +102,9 @@ def reference_1d(path, ref_type=REF_BH_TYPE):
 
 def rescaled_distribution(path_2d, path_ref_1d, path_target_1d, ref_type=REF_BH_TYPE, select=None):
     """
-    The 2d distributions of all the populations and couplings of path_target_1d, for one boson mass. The 2d scan of
+    The reweighted 2d distributions of all the populations and couplings of path_target_1d, for one boson mass. The 2d scan of
     path_2d is that of the population ref_type; select (a list of names) restricts the target populations.
-    Returns a dict with freq, h, mu_eV, bh_types, coupling, eps (n_pop, n_lambda, n_h),
+    Returns a dict with freq, h, mu_eV, bh_types, coupling, eps = the weights w (n_pop, n_lambda, n_h),
     dn_dlogh_dnu (n_pop, n_lambda, n_h, n_f) and dn_dlogh_dnu_ref (n_h, n_f).
     """
     with np.load(path_2d) as d:
