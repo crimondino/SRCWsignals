@@ -1,8 +1,6 @@
 # SRCWsignals
 
-Continuous gravitational-wave (CW) signals from boson clouds around the Galactic population of stellar-mass black holes (BHs).
-Ultralight bosons (scalar or vector) grow a cloud around a spinning BH by superradiance, and the cloud radiates monochromatic GWs.
-This code computes the **ensemble of such signals** expected from the Milky Way disk, as a function of the boson mass:
+This code computes the **ensemble signals** of continuous gravitational-wave (CW) from vector superradiance clouds around the Galactic population of stellar-mass black holes (BHs). 
 
 - the **strain distribution** `dn/dlog h`: the number of signals per logarithmic strain interval and the cumulative number above a strain `h`;
 - the **strain–frequency distribution** `dn/(dlog h dν)`, including the frequency spread from the BH velocities and the gravitational shift of the signal frequency.
