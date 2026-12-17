@@ -158,13 +158,6 @@ The grid of the clouds must cover the mass and spin ranges of the chosen type.
 - The grid of the clouds must cover exactly the mass and spin ranges of the population (checked by the distribution functions).
 - The 2D distribution is computed without a non-gravitational coupling for both spins.
 
-## SuperRad unit constants
-
-The constants `tunit` and `muunit` in `superrad/units.py` are slightly inconsistent with each other (0.1% and 0.03% from their exact values), which shifts the
-frequencies by 0.13% and the coupling `α` by 0.03%. `superrad_units.py` replaces them by consistent values (`G M☉/c³` and `eV/ħ`) when
-`compute_superrad.py` is imported; SuperRad itself is not modified. The growth-time tables in `data/` were computed with this correction.
-Code that bypasses `compute_superrad.py` and calls SuperRad directly should `import superrad_units` first.
-
 ## License
 
 The code is released under the MIT license (see `LICENSE`). Some files come from other sources and keep their original licenses and credit: the notebooks and
