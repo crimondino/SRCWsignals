@@ -1,5 +1,5 @@
 """
-Cluster job: 2D strain-frequency distribution dn/(dlog h dnu) of a vector (dark photon) boson, for the superradiant
+Mass scan: 2D strain-frequency distribution dn/(dlog h dnu) of a vector (dark photon) boson, for the superradiant
 level m = 1, at zero kinetic-mixing coupling, with the reference BH population.
 
 The full scan covers N_MASS boson masses mu_eV, logarithmically spaced over [MU_MIN, MU_MAX] eV (chosen so that the bare GW
@@ -11,9 +11,6 @@ Every mass in the slice and each level is computed one at a time, in this single
 job is meant to use exactly one CPU, matching one HTCondor/SLURM slot). Each (level, mass) result is saved as its
 own .npz (save_distribution) under <outdir>/vector_m<level>/; a mass already saved there is skipped, so a job that
 is killed before finishing (e.g. by the cluster's time limit) can simply be resubmitted.
-
-This folder (cluster/) is self-contained: sync_from_dev.sh vendors the dev/ modules and data/ files this script
-needs, so copying cluster/ alone to a cluster (no other part of the repo) is enough to run it there; see README.md.
 
 Usage
 -----
@@ -28,12 +25,12 @@ from pathlib import Path
 try:
     _HERE = Path(__file__).resolve().parent
 except NameError:                                  # interactive window without __file__
-    _HERE = Path.cwd() / "dev" / "cluster" if (Path.cwd() / "dev" / "cluster").is_dir() else Path.cwd()
-_DEV = _HERE.parent
-if str(_DEV) not in sys.path:
-    sys.path.insert(0, str(_DEV))          # fallback: dev/ itself, when running from inside the repo unsynced
+    _HERE = Path.cwd() / "mass_scan" if (Path.cwd() / "mass_scan").is_dir() else Path.cwd()
+_REPO = _HERE.parent
+if str(_REPO) not in sys.path:
+    sys.path.insert(0, str(_REPO))         # the modules of the repository
 if str(_HERE) not in sys.path:
-    sys.path.insert(0, str(_HERE))         # takes priority: the modules vendored here by sync_from_dev.sh, if present
+    sys.path.insert(0, str(_HERE))         # the other scripts of this folder
 
 import argparse
 import time
@@ -77,6 +74,7 @@ def run_scan(start, end, outdir):
 
     for m_level in LEVELS:
         level_dir = outdir / f"vector_m{m_level}"
+        level_dir.mkdir(parents=True, exist_ok=True)
         pending = [(idx, mu) for idx, mu in zip(idx_values, mu_values)
                    if not (level_dir / (mass_tag(idx, mu) + ".npz")).exists()]
         if not pending:
@@ -99,7 +97,7 @@ def main():
     p.add_argument("start", type=int, help=f"first index (into the {N_MASS}-mass grid) to run")
     p.add_argument("end", type=int, help="index after the last one to run (Python slice convention)")
     p.add_argument("--outdir", type=Path, default=_HERE / "scan_output_2d",
-                    help="directory with the existing vector_m1/ subdirectory (default: ./scan_output_2d)")
+                    help="output directory; the results go to its vector_m1/ subdirectory (default: ./scan_output_2d)")
     args = p.parse_args()
     if not (0 <= args.start < args.end <= N_MASS):
         p.error(f"need 0 <= start < end <= {N_MASS}, got start={args.start}, end={args.end}")

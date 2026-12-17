@@ -1,5 +1,5 @@
 """
-Cluster job: 2D strain-frequency distribution dn/(dlog h dnu) of a vector (dark photon) boson, for the superradiant
+Mass scan: 2D strain-frequency distribution dn/(dlog h dnu) of a vector (dark photon) boson, for the superradiant
 level m = 1, at zero kinetic-mixing coupling, with the LVK BH population (the GWTC-5.0 default BBH distribution of
 masses and spins).
 
@@ -21,12 +21,12 @@ from pathlib import Path
 try:
     _HERE = Path(__file__).resolve().parent
 except NameError:                                  # interactive window without __file__
-    _HERE = Path.cwd() / "dev" / "cluster" if (Path.cwd() / "dev" / "cluster").is_dir() else Path.cwd()
-_DEV = _HERE.parent
-if str(_DEV) not in sys.path:
-    sys.path.insert(0, str(_DEV))          # fallback: dev/ itself, when running from inside the repo unsynced
+    _HERE = Path.cwd() / "mass_scan" if (Path.cwd() / "mass_scan").is_dir() else Path.cwd()
+_REPO = _HERE.parent
+if str(_REPO) not in sys.path:
+    sys.path.insert(0, str(_REPO))         # the modules of the repository
 if str(_HERE) not in sys.path:
-    sys.path.insert(0, str(_HERE))         # takes priority: the modules vendored here by sync_from_dev.sh, if present
+    sys.path.insert(0, str(_HERE))         # the other scripts of this folder
 
 import argparse
 import os
