@@ -41,10 +41,10 @@ N_uncut is the count of dndlogh_dnu_uncut; fdot_max_2d is the median of fdot_max
 Usage
 -----
     # Default: strongest of both Einstein@Home tables, FH, SH and O4a PowerFlux.
-    python dev/N_vs_f_mass_from_2d.py DIST_DIR
+    python N_vs_f_mass_from_2d.py DIST_DIR
 
     # Explicit --ul options replace the defaults, e.g. for PowerFlux alone:
-    python dev/N_vs_f_mass_from_2d.py DIST_DIR --ul dev/data/LVK_strain_UL/uls_powerflux_popave.txt 1 auto 20 2000
+    python N_vs_f_mass_from_2d.py DIST_DIR --ul data/LVK_strain_UL/uls_powerflux_popave.txt 1 auto 20 2000
 """
 
 import argparse

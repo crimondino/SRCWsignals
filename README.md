@@ -17,6 +17,30 @@ The physical model, the equations and the results are described in the accompany
 
 There is nothing to install: the modules in this folder import each other, so run Python from this folder or add it to `sys.path`.
 
+## Data
+
+The outputs of the cluster scans (the 1D and 2D strain distributions of every boson mass, about 35,000 `.npz` files, 528 MB zipped) are
+not in this repository: they are in the Zenodo record [10.5281/zenodo.25290265](https://doi.org/10.5281/zenodo.25290265), which also describes their format.
+The notebooks that plot them (`example_strain_distribution.ipynb` with `SOURCE = "cluster"`, `example_strain_freq_distribution.ipynb`,
+`plot_Nev_vs_mass.ipynb`, `plot_Nev_vs_mass_with_m2.ipynb`) read them from the folder **`scan_data/`** in the root of this repository:
+
+```
+SRCWsignals/                 this repository
+└── scan_data/               the data of the Zenodo record (ignored by git)
+    ├── scan_output_1d/
+    └── scan_output_2d/
+```
+
+To build it, download all the archives of the record, create `scan_data/` in the repository root and unzip them there (each one adds its folders to `scan_output_1d/` or `scan_output_2d/`):
+
+```bash
+mkdir scan_data
+for f in /path/to/downloaded/scan_output_*.zip; do unzip -q "$f" -d scan_data; done
+```
+
+The location is set in `data_paths.py`; the notebooks stop with an error that says what is missing if the folder is not there.
+Computing a distribution with the code needs no data from Zenodo.
+
 ## Quick start
 
 ```python

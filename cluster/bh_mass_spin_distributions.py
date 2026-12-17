@@ -269,7 +269,7 @@ DATA_DIR = Path(__file__).resolve().parent / "data"
 
 def default_bbh_gwtc5():
     """Mass and spin distributions of a single BH from the Default BBH model of GWTC-5.0 (central values at z = 0, masses cut to 3-100 Msun),
-    read from data/LVK_BH_population/gwtc5_default_bbh_mass_spin.npz, which is written by dev/LVK_BH_population/reproduce_lvk_central_values.ipynb.
+    read from data/LVK_BH_population/gwtc5_default_bbh_mass_spin.npz, which is written by LVK_BH_population/reproduce_lvk_central_values.ipynb.
     The mass and the spin are independent in this model."""
     with np.load(DATA_DIR / "LVK_BH_population" / "gwtc5_default_bbh_mass_spin.npz") as f:
         return Independent(TabulatedMass(f["mass"], f["mass_pdf"]), TabulatedSpin(f["spin"], f["spin_pdf"]))
@@ -278,7 +278,7 @@ def default_bbh_gwtc5():
 def isolated_peak_gwtc5():
     """Joint mass and spin distribution of a single BH from the Isolated Peak model of GWTC-5.0 (central values, masses cut to 3-100 Msun):
     the mixture of the ~10 Msun peak and the continuum, whose spin distributions differ, so the mass and the spin are correlated.
-    Read from data/LVK_BH_population/gwtc5_isolated_peak_mass_spin.npz, which is written by dev/LVK_BH_population/reproduce_lvk_central_values.ipynb."""
+    Read from data/LVK_BH_population/gwtc5_isolated_peak_mass_spin.npz, which is written by LVK_BH_population/reproduce_lvk_central_values.ipynb."""
     with np.load(DATA_DIR / "LVK_BH_population" / "gwtc5_isolated_peak_mass_spin.npz") as f:
         return TabulatedMassSpin(f["mass"], f["spin"], f["pdf"])
 

@@ -1,0 +1,10 @@
+# data of the Zenodo record (see "Data" in the README)
+scan_data/
+
+# Python and Jupyter
+__pycache__/
+*.pyc
+.ipynb_checkpoints/
+
+# macOS
+.DS_Store
