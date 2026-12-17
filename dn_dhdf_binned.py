@@ -1,8 +1,7 @@
 """
-Minimal strain-upper-limit helpers: look up a frequency-dependent h0 threshold from a tabulated search
-upper limit, and integrate a dn/(dlogh dnu) distribution above it. Trimmed copy (see repo root
-dn_dhdf_binned.py for the full version with discrete-bin reporting and a CLI) of just what
-plot_Nev_vs_mass.ipynb needs.
+Helpers for the strain upper limits of the CW searches: load a tabulated frequency-dependent upper limit h0_min,
+look up the threshold at a frequency, and integrate a dn/(dlogh dnu) distribution above it. They are used to count
+the signals above the upper limits (lvk_limits.py, rescale_Nev.py, plot_Nev_vs_mass.ipynb).
 """
 
 import numpy as np

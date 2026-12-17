@@ -32,7 +32,7 @@ There is nothing to install: the modules in this folder import each other, so ru
 The outputs of the cluster scans (the 1D and 2D strain distributions of every boson mass, about 35,000 `.npz` files, 528 MB zipped) are
 not in this repository: they are in the Zenodo record [10.5281/zenodo.25290265](https://doi.org/10.5281/zenodo.25290265), which also describes their format.
 The notebooks that plot them (`example_strain_distribution.ipynb` with `SOURCE = "cluster"`, `example_strain_freq_distribution.ipynb`,
-`plot_Nev_vs_mass.ipynb`, `plot_Nev_vs_mass_with_m2.ipynb`) read them from the folder **`scan_data/`** in the root of this repository:
+`plot_Nev_vs_mass.ipynb`) read them from the folder **`scan_data/`** in the root of this repository:
 
 ```
 SRCWsignals/                 this repository
@@ -94,7 +94,6 @@ The three notebooks listed below show complete examples with plots.
 | `superrad_units.py` | Makes the unit constants of SuperRad consistent (see below); imported by `compute_superrad.py`. |
 | `../legacy_galactocentric.py` | The line-of-sight velocity functions in Galactocentric coordinates, kept as a reference in the repository root (the calculations use observer-centred coordinates). |
 | `constants.py` | Physical constants and the observer (position, velocity, Galactic escape velocity). |
-| `main.py` | A short tour of the population class. |
 
 Notebooks: `example_strain_distribution.ipynb` (1D distributions), `example_finite_coupling.ipynb` (vector bosons with kinetic mixing) and
 `example_strain_freq_distribution.ipynb` (2D distributions).
