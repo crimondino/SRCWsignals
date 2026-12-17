@@ -9,6 +9,16 @@ This code computes the **ensemble of such signals** expected from the Milky Way 
 
 The physical model, the equations and the results are described in the accompanying paper; this file only explains how the code is organised and used.
 
+## Citation
+
+If you use this code or the data of the Zenodo record, please cite our paper:
+
+> Masha Baryakhtar, Ella Henry and Cristina Mondino, *Constraints on dark photons from continuous wave superradiance searches*.
+
+```bibtex
+% BibTeX entry to be added once the paper is available
+```
+
 ## Requirements
 
 - Python 3 with `numpy`, `scipy` and `matplotlib`
@@ -131,7 +141,3 @@ The constants `tunit` and `muunit` in `superrad/units.py` are slightly inconsist
 frequencies by 0.13% and the coupling `α` by 0.03%. `superrad_units.py` replaces them by consistent values (`G M☉/c³` and `eV/ħ`) when
 `compute_superrad.py` is imported; SuperRad itself is not modified. The growth-time tables in `data/` were computed with this correction.
 Code that bypasses `compute_superrad.py` and calls SuperRad directly should `import superrad_units` first.
-
-## Citation
-
-If you use this code, please cite the accompanying paper (reference to be added).
