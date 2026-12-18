@@ -19,7 +19,7 @@ If you use this code or the data of the Zenodo record, please cite our paper:
 
 ## Requirements
 
-- Python 3 with `numpy`, `scipy` and `matplotlib`, and `jupyterlab` for the notebooks (`pip install -r requirements.txt`)
+- Python 3 with `numpy`, `scipy` and `matplotlib`, `jupyterlab` for the notebooks, and `sympy`, `mpmath` and `pandas` for `compute_auger_rates.ipynb` (`pip install -r requirements.txt`)
 - [`superrad`](https://pypi.org/project/superrad/) for the cloud and waveform model
 - a LaTeX installation, only for the plots (the style in `plot_settings.py` in the repository root uses it)
 
@@ -100,12 +100,16 @@ The notebooks listed below show complete examples with plots.
 | `data_paths.py` | The location of the data of the Zenodo record, `scan_data/` (see "Data" above). |
 | `plot_settings.py` | The matplotlib style and the figure sizes of the plots. |
 
-Notebooks, all in `notebook_examples/` (they find the modules, `data/` and `plots/` in the repository root themselves):
+Example notebooks, in `notebook_examples/` (they find the modules, `data/` and `plots/` in the repository root themselves):
 `example_strain_distribution.ipynb` (1D distributions),
 `example_strain_freq_distribution.ipynb` (2D distributions), `example_disk_thickness.ipynb` (1D distributions for a disk of finite thickness),
 `vector_time_evolution.ipynb` (time evolution of the 1011, 2122 and 3233 levels with self-gravity, the source of the self-gravity coefficients) and
 `plot_Nev_vs_mass.ipynb` (N_events as a function of the boson mass, and in the plane of the boson mass and the kinetic mixing, from the scans).
 They save their figures in `plots/`.
+
+One notebook is in the repository root rather than in `notebook_examples/`: `compute_auger_rates.ipynb` computes the self-gravity transition rates of the vector levels, `a + b → b' + X`, of App. A of the accompanying paper:
+the absorption rate by the BH (`c_abs`, e.g. 1011 + 1011 → 2122 + BH) and the emission rate to infinity (`c_em`, e.g. 3233 + 3233 → 2122 + ∞) for any choice of the levels.
+It uses only `sympy`, `mpmath` and `pandas`, and none of the modules or data of this repository.
 
 `mass_scan/` has the scripts that compute the distributions for many boson masses, one file per mass: the scans of the Zenodo record
 (see `mass_scan/README.md`), and those of the `m = 2` level of `strain_distribution_auger.py`.

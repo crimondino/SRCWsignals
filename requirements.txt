@@ -3,3 +3,6 @@ scipy>=1.11
 superrad>=0.3.0
 matplotlib>=3.8
 jupyterlab
+sympy
+mpmath
+pandas
